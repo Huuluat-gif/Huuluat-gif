@@ -489,7 +489,7 @@ body:has(#player:not([hidden])) .workspace{padding-bottom:96px}
 /* Smooth 3D Page-Flip Reading Animation */
 @keyframes pageTurnNext{0%{opacity:.25;transform:perspective(1200px) rotateY(16deg) translate3d(38px,0,0) scale(.985)}100%{opacity:1;transform:perspective(1200px) rotateY(0deg) translate3d(0,0,0) scale(1)}}
 @keyframes pageTurnPrev{0%{opacity:.25;transform:perspective(1200px) rotateY(-16deg) translate3d(-38px,0,0) scale(.985)}100%{opacity:1;transform:perspective(1200px) rotateY(0deg) translate3d(0,0,0) scale(1)}}
-.reader-page-stage{transform-origin:center left;will-change:transform,opacity}
+.reader-page-stage{transform-origin:center left}
 .reader-page-stage.page-turn-next{animation:pageTurnNext .38s cubic-bezier(.22,1,.36,1)}
 .reader-page-stage.page-turn-prev{animation:pageTurnPrev .38s cubic-bezier(.22,1,.36,1)}
 .reader-scroll article{padding:34px 38px;border-radius:16px;background:color-mix(in srgb,var(--surface) 78%,transparent);box-shadow:inset 10px 0 22px -16px rgba(0,0,0,.12),0 10px 30px rgba(0,0,0,.04);border:1px solid color-mix(in srgb,var(--line) 75%,transparent)}
@@ -1613,7 +1613,7 @@ body.is-tab-hidden .petals-layer span,body.is-tab-hidden .bg-3d-stage span,body.
 .pdf-leaf-wrap canvas{display:block;margin:0!important;max-width:none!important;box-shadow:none!important}
 .pdf-page-stage.pdf-scan-blend canvas{
   mix-blend-mode:multiply;
-  filter:contrast(1.12) brightness(1.02);
+  filter:contrast(1.04) brightness(1.01);
 }
 .reader[data-paper=dusk] .pdf-page-stage.pdf-scan-blend canvas,
 .reader[data-paper=midnight] .pdf-page-stage.pdf-scan-blend canvas{
@@ -2097,5 +2097,41 @@ body.is-tab-hidden .petals-layer span,body.is-tab-hidden .bg-3d-stage span,body.
   }
   .reader-footer .button{min-height:36px!important;padding:6px 12px!important;font-size:11px!important}
   #readerProgress{font-size:10px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .reader-zen-fab{top:calc(8px + env(safe-area-inset-top))!important;right:10px!important;height:30px!important;padding:0 11px!important;font-size:10px!important;opacity:.62;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+}
+
+/* ==========================================================================
+   24. Category Filter Bar, Crisp Hardcover Covers & Retina Typography Polish
+   ========================================================================== */
+.library-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.library-cat-select.is-active{border-color:var(--green)!important;background:var(--mint)!important;color:var(--green)!important}
+.library-cat-select.is-active select{color:var(--green)!important;font-weight:600!important}
+@media(max-width:767px){
+  .library-controls{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .library-controls .library-sort{width:100%;min-width:0;padding:7px 9px!important;gap:5px}
+  .library-controls .library-sort span{font-size:9.5px;flex-shrink:0}
+  .library-controls .library-sort select{min-width:0;width:100%;font-size:11px;text-overflow:ellipsis}
+}
+
+/* Crisp hardcover cover proportions & sharp anti-aliased rendering */
+.book-cover .book-jacket{
+  width:80%!important;height:auto!important;aspect-ratio:0.71;max-height:92%;
+}
+.book-jacket img{
+  image-rendering:-webkit-optimize-contrast;
+  backface-visibility:hidden;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.07)!important;
+}
+
+/* Razor-sharp EPUB typography & Retina PDF canvas clarity (zero iOS WebKit raster blur) */
+.reader-scroll article{
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  text-rendering:optimizeLegibility;
+  font-optical-sizing:auto;
+}
+.pdf-leaf-wrap canvas{
+  image-rendering:auto;
+  backface-visibility:hidden;
 }
 .cover-tpl-thumb img{width:100%;height:100%;object-fit:cover;display:block}

@@ -36,7 +36,8 @@
   const panel=document.createElement('aside');panel.className='reader-tools-panel';panel.hidden=true;panel.dataset.readerPanel='';panel.setAttribute('aria-label','Ghi chú, dịch và nghe sách');
   panel.innerHTML=`<div class="reader-tools-heading"><div><small>KHÔNG GIAN CỦA RIÊNG BẠN</small><h2>Bên lề trang sách</h2></div>${toolButton('panel-close','×','class="reader-tool-close" aria-label="Đóng công cụ"')}</div><div class="reader-tools-tabs" role="tablist" aria-label="Công cụ đọc"><button role="tab" id="rt-tab-notes" aria-controls="rt-pane-notes" data-reader-tool="notes" aria-selected="true">Ghi chú</button><button role="tab" id="rt-tab-translate" aria-controls="rt-pane-translate" data-reader-tool="translate" aria-selected="false">Dịch</button><button role="tab" id="rt-tab-speech" aria-controls="rt-pane-speech" data-reader-tool="speech" aria-selected="false">Nghe</button><button role="tab" id="rt-tab-vocabulary" aria-controls="rt-pane-vocabulary" data-reader-tool="vocabulary" aria-selected="false">Từ vựng</button></div><div id="rt-pane-notes" class="reader-tool-pane" role="tabpanel" aria-labelledby="rt-tab-notes"><div class="reader-location"></div><p class="reader-tool-help">Bôi chọn một đoạn để highlight hoặc ghi lại suy nghĩ của bạn. Ghi chú chỉ hiển thị với tài khoản của bạn.</p><div class="reader-quote" id="readerQuote" hidden></div><div class="reader-colors" role="group" aria-label="Màu đánh dấu">${Object.entries(colors).map(([c,label])=>toolButton('color',`<span class="reader-color-dot ${c}"></span><span class="sr-only">${label}</span>`,`data-color="${c}" aria-label="${label}" aria-pressed="${c===color}"`)).join('')}</div><label class="reader-field">Ghi chú của bạn<textarea id="readerNote" maxlength="4000" rows="4" placeholder="Một ý tưởng đáng giữ lại…"></textarea></label><div class="reader-tool-actions">${toolButton('note-save','Lưu ghi chú','class="reader-primary"')}${toolButton('note-clear','Bỏ chọn')}</div><p class="reader-tool-status" id="noteStatus" role="status"></p><div class="reader-pen-controls"><div><strong>Viết tay trên trang</strong><small>Dùng chuột, ngón tay hoặc bút cảm ứng.</small></div><div class="reader-tool-actions">${toolButton('pen-toggle','Bật bút','aria-pressed="false"')}${toolButton('pen-undo','Hoàn tác nét')}</div><p class="reader-tool-help" id="penStatus">Tắt bút để cuộn trang và chọn văn bản.</p><p class="reader-tool-help">Nét bút gắn theo vị trí trang. Highlight bám theo văn bản khi đổi cỡ chữ.</p></div><div class="reader-notes-heading"><h3>Ghi chú trang này</h3><span id="readerNoteCount">0</span></div><div id="readerNotes"></div><button type="button" data-reader-tool="notes-more" id="notesMore" hidden>Xem thêm ghi chú của sách</button></div><div id="rt-pane-translate" class="reader-tool-pane" role="tabpanel" aria-labelledby="rt-tab-translate" hidden><p class="reader-tool-help">Chọn từ hoặc đoạn ngắn trong sách. Bạn cũng có thể nhập nội dung bên dưới. IPA được tra cho từng từ tiếng Anh khi từ điển có dữ liệu.</p><label class="reader-field">Từ / đoạn cần dịch<textarea id="translateText" maxlength="500" rows="3" placeholder="Ví dụ: curiosity"></textarea></label><small class="reader-byte-count" id="translationLimit">0 / 500 byte</small><div class="reader-language-fields"><label class="reader-field">Từ<select id="translateSource">${Object.entries(languages).map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label><label class="reader-field">Sang<select id="translateTarget">${Object.entries(languages).map(([v,t])=>`<option value="${v}" ${v==='vi'?'selected':''}>${t}</option>`).join('')}</select></label></div>${toolButton('lookup','Dịch đoạn đã chọn','class="reader-primary reader-wide"')}<p id="translationStatus" class="reader-tool-status" role="status"></p><div id="translationResult" class="reader-translation-result" hidden></div><p class="reader-tool-help reader-provider-note">Dịch bằng MyMemory; IPA tiếng Anh từ CMU/ipa-dict và Free Dictionary. Chỉ đoạn bạn bấm dịch được gửi đi. Bản dịch tự động có thể chưa sát ngữ cảnh.</p></div><div id="rt-pane-speech" class="reader-tool-pane" role="tabpanel" aria-labelledby="rt-tab-speech" hidden><p class="reader-tool-help">Chọn 1 trong 6 phong cách giọng đọc truyền cảm, nghe thử trực tiếp và theo dõi từng đoạn được tô sáng tự động.</p><div id="readerSpeech"></div></div><div id="rt-pane-vocabulary" class="reader-tool-pane" role="tabpanel" aria-labelledby="rt-tab-vocabulary" hidden><p class="reader-tool-help">Từ bạn chủ động lưu khi đọc, đồng bộ theo tài khoản.</p><div class="reader-vocabulary-host"></div></div>`;
   workspace.append(panel);
-  const selectionBar=document.createElement('div');selectionBar.className='reader-selection-bar';selectionBar.hidden=true;selectionBar.setAttribute('role','toolbar');selectionBar.setAttribute('aria-label','Thao tác với đoạn đã chọn');selectionBar.innerHTML=toolButton('highlight','Highlight')+toolButton('selection-note','Ghi chú')+toolButton('selection-translate','Dịch & IPA');reader.append(selectionBar);
+  const selectionBar=document.createElement('div');selectionBar.className='reader-selection-bar';selectionBar.hidden=true;selectionBar.setAttribute('role','toolbar');selectionBar.setAttribute('aria-label','Thao tác với đoạn đã chọn');selectionBar.innerHTML=`<div class="rsb-colors" role="group" aria-label="Tô sáng nhanh theo màu">${Object.entries(colors).map(([c,label])=>`<button type="button" class="rsb-dot-btn" data-reader-tool="quick-color" data-color="${c}" title="Tô màu ${label}" aria-label="Tô sáng màu ${label}"><span class="reader-color-dot ${c}"></span></button>`).join('')}</div>${toolButton('highlight','🖍 Highlight')}${toolButton('selection-note','Ghi chú')}${toolButton('selection-translate','Dịch & IPA')}${toolButton('selection-close','×','class="rsb-close" aria-label="Đóng thanh chọn"')}`;reader.append(selectionBar);
+  function setSelectionBarVisible(show){selectionBar.hidden=!show;reader.classList.toggle('has-selection-bar',!!show);}
   const vocabularyDialog=document.createElement('dialog');vocabularyDialog.id='vocabularyDialog';vocabularyDialog.className='reader-vocabulary-dialog';vocabularyDialog.setAttribute('aria-labelledby','vocabularyTitle');vocabularyDialog.innerHTML=`<div class="reader-tools-heading"><div><small>GÓP NHẶT MỖI NGÀY</small><h2 id="vocabularyTitle">Sổ từ vựng của tôi</h2></div>${toolButton('vocabulary-close','×','class="reader-tool-close" aria-label="Đóng sổ từ vựng"')}</div><p class="reader-tool-help">Đọc một cuốn sách, mang theo một vài từ mới.</p><div class="reader-vocabulary-host"></div>`;document.body.append(vocabularyDialog);
   const speech=window.LowfSpeech?.mount($('#readerSpeech'),()=>bridge.getContext());
   function status(id,message,error=false){const node=$(id);node.textContent=message;node.classList.toggle('reader-error',error);}
@@ -74,16 +75,25 @@
   function noteSelection(value){selected=value;editId=null;$('#readerQuote').hidden=!value?.quote;$('#readerQuote').textContent=value?.quote||'';$('#readerNote').value='';$('#readerNote').placeholder=value?.quote?'Điều gì khiến bạn dừng lại ở đoạn này?':'Một ý tưởng đáng giữ lại…';status('#noteStatus','');}
   function rootOffset(root,node,offset){const range=document.createRange();range.selectNodeContents(root);range.setEnd(node,offset);return range.toString().length;}
   function captureSelection(){
-    if(!reader.open||!context.ready||penMode){selectionBar.hidden=true;return;}
-    const selection=window.getSelection();if(!selection?.rangeCount||selection.isCollapsed){selectionBar.hidden=true;return;}
+    if(!reader.open||!context.ready||penMode){setSelectionBarVisible(false);return;}
+    const selection=window.getSelection();if(!selection?.rangeCount||selection.isCollapsed){setSelectionBarVisible(false);return;}
     const range=selection.getRangeAt(0),root=textRoot();
-    if(!root||!root.contains(range.startContainer)||!root.contains(range.endContainer)){selectionBar.hidden=true;return;}
-    const quote=range.toString();if(!quote.trim()||quote.length>3000){selectionBar.hidden=true;return;}
+    if(!root||!root.contains(range.startContainer)||!root.contains(range.endContainer)){setSelectionBarVisible(false);return;}
+    const quote=range.toString();if(!quote.trim()||quote.length>3000){setSelectionBarVisible(false);return;}
     const value={quote,anchor:{start:rootOffset(root,range.startContainer,range.startOffset),end:rootOffset(root,range.endContainer,range.endOffset)}};
-    if(selected?.quote!==value.quote||selected?.anchor?.start!==value.anchor.start||selected?.anchor?.end!==value.anchor.end)noteSelection(value);const rect=range.getBoundingClientRect();selectionBar.hidden=false;
-    const width=selectionBar.offsetWidth;
-    const preferBelow=window.innerWidth<=760&&rect.top<140;
-    const topPos=preferBelow?Math.min(innerHeight-76,rect.bottom+10):Math.max(58,Math.min(innerHeight-76,rect.top-50));
+    if(selected?.quote!==value.quote||selected?.anchor?.start!==value.anchor.start||selected?.anchor?.end!==value.anchor.end)noteSelection(value);
+    const isTouchDock=window.innerWidth<=860||matchMedia('(pointer: coarse)').matches;
+    selectionBar.classList.toggle('is-mobile-dock',isTouchDock);
+    setSelectionBarVisible(true);
+    if(isTouchDock){
+      selectionBar.style.left='';
+      selectionBar.style.top='';
+      return;
+    }
+    const rect=range.getBoundingClientRect();
+    const width=selectionBar.offsetWidth||280,height=selectionBar.offsetHeight||44;
+    const roomBelow=innerHeight-rect.bottom-16;
+    const topPos=roomBelow>=height+10?Math.min(innerHeight-height-12,rect.bottom+12):Math.max(58,rect.top-height-12);
     selectionBar.style.left=Math.max(8,Math.min(innerWidth-width-8,rect.left+(rect.width-width)/2))+'px';
     selectionBar.style.top=topPos+'px';
   }
@@ -132,7 +142,7 @@
     try{
       const result=await bridge.api('/api/reader/annotations',{method:'POST',body});
       if(savedKey!==contextKey)return;
-      annotationEpoch++;annotationLoading=false;annotations=[result.annotation,...annotations.filter(a=>a.id!==result.annotation.id)];noteSelection(null);window.getSelection()?.removeAllRanges();selectionBar.hidden=true;renderHighlights();renderNotes();status('#noteStatus',highlight?'Đã lưu đoạn highlight.':'Đã lưu ghi chú riêng tư.');
+      annotationEpoch++;annotationLoading=false;annotations=[result.annotation,...annotations.filter(a=>a.id!==result.annotation.id)];noteSelection(null);window.getSelection()?.removeAllRanges();setSelectionBarVisible(false);renderHighlights();renderNotes();status('#noteStatus',highlight?'Đã lưu đoạn highlight.':'Đã lưu ghi chú riêng tư.');
     }catch(error){if(savedKey===contextKey)status('#noteStatus',error.message,true);}
     finally{button.disabled=false;}
   }
@@ -144,7 +154,7 @@
   function pathFor(stroke){return stroke.points.map((p,i)=>(i?'L':'M')+(p.x*1000).toFixed(2)+' '+(p.y*1000).toFixed(2)).join(' ')+(stroke.points.length===1?'l.01 .01':'');}
   function drawInk(){const overlay=$('.reader-ink',stage());if(!overlay)return;overlay.replaceChildren();for(const stroke of pen?.strokes||[]){const path=document.createElementNS(svgNS,'path');path.setAttribute('d',pathFor(stroke));path.setAttribute('stroke',stroke.color);path.setAttribute('stroke-width',stroke.width);path.setAttribute('fill','none');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');path.setAttribute('vector-effect','non-scaling-stroke');overlay.append(path);}$('#penStatus').textContent=penMode?'Bút đang bật. Tắt bút để cuộn trang. Nét bút được lưu sau khi nhấc bút.':'Tắt bút để cuộn trang và chọn văn bản.';}
   function syncPen(){const record=annotations.find(a=>samePage(a)&&a.strokes?.length);if(pen?.key===contextKey&&pen.saving)return;pen={key:contextKey,bookId:context.bookId,chapter:context.chapter,page:context.page,record:record||null,strokes:record?.strokes?structuredClone(record.strokes):[],queue:Promise.resolve(),saving:0};drawInk();}
-  function setPenMode(enabled){penMode=!!enabled;$$('.reader-ink').forEach(n=>n.classList.toggle('drawing-enabled',penMode));$$('[data-reader-tool=pen],[data-reader-tool=pen-toggle]').forEach(n=>n.setAttribute('aria-pressed',String(penMode)));$('[data-reader-tool=pen-toggle]',panel).textContent=penMode?'Tắt bút':'Bật bút';if(penMode){window.getSelection()?.removeAllRanges();selectionBar.hidden=true;}drawInk();}
+  function setPenMode(enabled){penMode=!!enabled;$$('.reader-ink').forEach(n=>n.classList.toggle('drawing-enabled',penMode));$$('[data-reader-tool=pen],[data-reader-tool=pen-toggle]').forEach(n=>n.setAttribute('aria-pressed',String(penMode)));$('[data-reader-tool=pen-toggle]',panel).textContent=penMode?'Tắt bút':'Bật bút';if(penMode){window.getSelection()?.removeAllRanges();setSelectionBarVisible(false);}drawInk();}
   function point(event,element){const rect=element.getBoundingClientRect();return{x:Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)),y:Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height))};}
   function penDown(event){
     if(!penMode||!context.ready||event.button!==0||!pen)return;if(!own()){setPenMode(false);return;}
@@ -164,7 +174,7 @@
     }).catch(error=>{if(controller.key===contextKey)status('#penStatus','Chưa lưu được: '+error.message+' Bấm “Lưu lại nét” để thử lại.',true);$('#retryInk')?.remove();if(controller.key===contextKey){const retry=document.createElement('button');retry.id='retryInk';retry.textContent='Lưu lại nét';retry.dataset.readerTool='pen-retry';$('.reader-pen-controls',panel).append(retry);}}).finally(()=>controller.saving--);
   }
   function translationLimit(){const count=new TextEncoder().encode($('#translateText').value).length;$('#translationLimit').textContent=count+' / 500 byte';$('#translationLimit').classList.toggle('reader-error',count>500);}
-  function selectForTranslation(){setTab('translate');if(selected?.quote){$('#translateText').value=selected.quote.slice(0,500);translationLimit();}$('#translateText').focus();selectionBar.hidden=true;}
+  function selectForTranslation(){setTab('translate');if(selected?.quote){$('#translateText').value=selected.quote.slice(0,500);translationLimit();}$('#translateText').focus();setSelectionBarVisible(false);}
   async function lookup(){
     const text=$('#translateText').value.trim(),source=$('#translateSource').value,target=$('#translateTarget').value;
     if(!text){status('#translationStatus','Hãy chọn hoặc nhập một từ / đoạn ngắn.',true);return;}
@@ -211,21 +221,23 @@
   function readerChanged(){
     const next=bridge.getContext(),nextKey=key(next);context=next;
     if(nextKey!==contextKey){contextKey=nextKey;annotationEpoch++;annotations=[];annotationMore=false;annotationOffset=0;annotationLoading=false;pen=null;drawing=null;noteSelection(null);lookupEpoch++;translation=null;$('#translationResult').hidden=true;$('[data-reader-tool=lookup]',panel).disabled=false;$('#translateText').value='';status('#translationStatus','');const lang=next.language?.split('-')[0];$('#translateSource').value=languages[lang]?lang:'en';$('#translateTarget').value=lang==='vi'?'en':'vi';translationLimit();setPenMode(false);}
-    $$('.reader-location',panel).forEach(n=>n.textContent=locationLabel());selectionBar.hidden=true;speech?.refresh();resizePDF();syncPen();renderNotes();if(context.ready&&uid())loadAnnotations();
+    $$('.reader-location',panel).forEach(n=>n.textContent=locationLabel());setSelectionBarVisible(false);speech?.refresh();resizePDF();syncPen();renderNotes();if(context.ready&&uid())loadAnnotations();
     if(context.type!=='chapters'&&context.ready&&!context.text.trim())status('#noteStatus','PDF này chưa có lớp chữ đọc được. Bạn vẫn có thể viết tay, ghi chú trang hoặc nhập từ trong mục Dịch.');
   }
   async function handle(button){
     const action=button.dataset.readerTool,id=button.dataset.id;
     if(action==='toggle-tools-visibility'){setToolsVisibility(!toolsVisible,{announce:true});return;}
-    if(action==='quick-highlight'){if(selected?.quote){await saveNote(true);bridge.toast('🖍️ Đã tô sáng (Highlight) đoạn chữ đã chọn!');}else{setTab('notes');bridge.toast('Hãy bôi đen đoạn chữ trong sách rồi bấm Highlight hoặc ghi chú ngay.');}return;}
+    if(action==='quick-highlight'){if(selected?.quote){await saveNote(true);bridge.toast('🖍️ Đã tô sáng (Highlight) đoạn chữ đã chọn!');}else{setTab('notes');bridge.toast('Hãy bôi đen đoạn chữ trong sách rồi bấm Highlight ở thanh phía dưới.');}return;}
+    if(action==='quick-color'){chooseColor(button.dataset.color);if(selected?.quote){await saveNote(true);bridge.toast(`🖍️ Đã tô sáng màu ${colors[button.dataset.color]||''}!`);}return;}
+    if(action==='selection-close'){setSelectionBarVisible(false);window.getSelection()?.removeAllRanges();return;}
     if(['notes','translate','speech','vocabulary'].includes(action)){setTab(action);return;}
     if(action==='panel-close'){hidePanel();return;}
     if(action==='color'){chooseColor(button.dataset.color);return;}
-    if(action==='highlight'){setTab('notes');await saveNote(true);return;}
-    if(action==='selection-note'){setTab('notes');selectionBar.hidden=true;$('#readerNote').focus();return;}
+    if(action==='highlight'){if(selected?.quote){await saveNote(true);bridge.toast('🖍️ Đã tô sáng đoạn chữ đã chọn!');}else{setTab('notes');}return;}
+    if(action==='selection-note'){setTab('notes');setSelectionBarVisible(false);$('#readerNote').focus();return;}
     if(action==='selection-translate'){selectForTranslation();await lookup();return;}
     if(action==='note-save'){await saveNote();return;}
-    if(action==='note-clear'){noteSelection(null);selectionBar.hidden=true;window.getSelection()?.removeAllRanges();return;}
+    if(action==='note-clear'){noteSelection(null);setSelectionBarVisible(false);window.getSelection()?.removeAllRanges();return;}
     if(action==='note-edit'){editNote(id);return;}
     if(action==='note-delete'){await deleteNote(id);return;}
     if(action==='notes-more'){await loadAnnotations(true);return;}
@@ -248,12 +260,12 @@
   let selectionFrame=0;
   document.addEventListener('selectionchange',()=>{if(!reader.open||selectionFrame)return;selectionFrame=requestAnimationFrame(()=>{selectionFrame=0;captureSelection();});});
   reader.addEventListener('keyup',event=>{if(event.key==='Shift'||event.key.startsWith('Arrow'))captureSelection();});
-  scroll.addEventListener('scroll',()=>{selectionBar.hidden=true;},{passive:true});
+  scroll.addEventListener('scroll',()=>{if(!(window.innerWidth<=860||matchMedia('(pointer: coarse)').matches))setSelectionBarVisible(false);},{passive:true});
   panel.addEventListener('keydown',event=>{const tab=event.target.closest('[role=tab]');if(!tab||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();const tabs=$$('[role=tab]',panel),index=tabs.indexOf(tab),next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(index+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;setTab(tabs[next].dataset.readerTool);tabs[next].focus();});
   document.addEventListener('input',event=>{if(event.target.id==='translateText')translationLimit();if(event.target.classList.contains('reader-vocabulary-search'))renderWordList(event.target.closest('.reader-vocabulary-host'),event.target.value);});
   window.addEventListener('lowf:readerchange',readerChanged);
-  window.addEventListener('lowf:readerloading',()=>{context=bridge.getContext();setPenMode(false);selectionBar.hidden=true;window.LowfSpeech?.stop();});
-  window.addEventListener('lowf:readerclose',()=>{annotationEpoch++;lookupEpoch++;contextKey='';context=bridge.getContext();selectionBar.hidden=true;setPenMode(false);hidePanel();window.LowfSpeech?.stop();});
+  window.addEventListener('lowf:readerloading',()=>{context=bridge.getContext();setPenMode(false);setSelectionBarVisible(false);window.LowfSpeech?.stop();});
+  window.addEventListener('lowf:readerclose',()=>{annotationEpoch++;lookupEpoch++;contextKey='';context=bridge.getContext();setSelectionBarVisible(false);setPenMode(false);hidePanel();window.LowfSpeech?.stop();});
   window.addEventListener('lowf:userchange',()=>{const next=uid();if(next===userKey)return;userKey=next;vocabularyEpoch++;wordLoading=false;wordsLoadedFor='';words=[];renderVocabulary();if(reader.open)readerChanged();if(vocabularyDialog.open)loadVocabulary();});
   vocabularyDialog.addEventListener('cancel',()=>window.LowfSpeech?.stop());
   window.addEventListener('pagehide',()=>{window.LowfSpeech?.stop();resizeObserver.disconnect();});

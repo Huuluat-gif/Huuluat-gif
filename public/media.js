@@ -439,11 +439,13 @@
         acc += hist[v];
         if (acc >= samples * 0.88) { p90 = v; break; }
       }
-      const whiteCut = Math.max(176, Math.min(234, p90 - 12));
-      const darkCut = Math.max(60, whiteCut - 72);
+      // Clean crisp white digital/modern scans do not need aggressive thresholding (preserves fine Vietnamese anti-aliasing!)
+      if (p90 >= 246) return null;
+      const whiteCut = Math.max(206, Math.min(244, p90 - 6));
+      const darkCut = Math.max(48, whiteCut - 115);
       const rowHit = trimMargins && width >= 160 && height >= 160 ? new Uint32Array(height) : null;
       const colHit = rowHit ? new Uint32Array(width) : null;
-      // 2. Clean gray scan noise -> pure white (blends seamlessly into any Lowf paper tone), sharpen ink & measure exact ink bounds in 1 exact pass
+      // 2. Clean gray scan noise -> pure white while preserving smooth anti-aliased ink curves
       for (let y = 0; y < height; y++) {
         const rowOff = y * width * 4;
         for (let x = 0; x < width; x++) {
@@ -452,15 +454,15 @@
           if (lum >= whiteCut) {
             d[i] = 255; d[i + 1] = 255; d[i + 2] = 255;
           } else {
-            if (rowHit && lum < whiteCut - 12) { rowHit[y]++; colHit[x]++; }
+            if (rowHit && lum < whiteCut - 14) { rowHit[y]++; colHit[x]++; }
             if (lum <= darkCut) {
-              d[i] = (d[i] * 0.78) | 0;
-              d[i + 1] = (d[i + 1] * 0.78) | 0;
-              d[i + 2] = (d[i + 2] * 0.78) | 0;
+              d[i] = (d[i] * 0.86) | 0;
+              d[i + 1] = (d[i + 1] * 0.86) | 0;
+              d[i + 2] = (d[i + 2] * 0.86) | 0;
             } else {
               const t = (lum - darkCut) / Math.max(1, whiteCut - darkCut);
               const s = t * t * (3 - 2 * t);
-              const target = Math.round(darkCut * 0.78 + s * (255 - darkCut * 0.78));
+              const target = Math.round(darkCut * 0.86 + s * (255 - darkCut * 0.86));
               const ratio = target / Math.max(1, lum);
               d[i] = Math.min(255, (d[i] * ratio) | 0);
               d[i + 1] = Math.min(255, (d[i + 1] * ratio) | 0);
@@ -490,10 +492,12 @@
       tmp.width = cw; tmp.height = ch;
       const tctx = tmp.getContext('2d', { alpha: false });
       if (!tctx) return null;
+      tctx.imageSmoothingEnabled = true; tctx.imageSmoothingQuality = 'high';
       tctx.fillStyle = '#ffffff'; tctx.fillRect(0, 0, cw, ch);
       tctx.drawImage(canvas, cx, cy, cw, ch, 0, 0, cw, ch);
       canvas.width = cw; canvas.height = ch;
       const nctx = canvas.getContext('2d', { alpha: false });
+      nctx.imageSmoothingEnabled = true; nctx.imageSmoothingQuality = 'high';
       nctx.drawImage(tmp, 0, 0);
       return { width: cw, height: ch, trimmed: true };
     } catch (_) {
@@ -578,16 +582,19 @@
   async function renderSinglePdfPage(pdfPage, canvas, targetW, targetH, textLayer, options, epoch, isSpread) {
     const baseViewport = pdfPage.getViewport({ scale: 1 });
     const isMobile = window.innerWidth < 768;
+    // True native Retina DPR (up to 3.0x on iPhone/iPad/MacBook) capped safely inside iOS Safari's hardware canvas memory budget
     const dpr = isMobile
-      ? Math.min(Math.max(window.devicePixelRatio || 1, 1.35), 1.65)
-      : Math.min(Math.max(window.devicePixelRatio || 1, 1.7), 2.15);
-    const maxW = isMobile ? 1240 : 2040;
-    const maxH = isMobile ? 1720 : 2640;
+      ? Math.min(Math.max(window.devicePixelRatio || 2, 2.25), 3.0)
+      : Math.min(Math.max(window.devicePixelRatio || 2, 2.2), 3.0);
+    const maxW = isMobile ? 2200 : 2800;
+    const maxH = isMobile ? 3200 : 3800;
     const pixelScale = Math.min((targetW * dpr) / baseViewport.width, maxW / baseViewport.width, maxH / baseViewport.height);
-    const viewport = pdfPage.getViewport({ scale: Math.max(1.1, pixelScale) });
+    const viewport = pdfPage.getViewport({ scale: Math.max(1.35, pixelScale) });
     canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
     const context = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
     if (!context) throw new Error('Trình duyệt không thể vẽ trang PDF.');
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = 'high';
     const task = pdfPage.render({ canvasContext: context, viewport, background: 'rgb(255,255,255)' });
     renderTask = task;
     await task.promise;
