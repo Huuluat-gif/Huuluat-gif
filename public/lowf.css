@@ -1388,7 +1388,9 @@ body.is-tab-hidden .petals-layer span,body.is-tab-hidden .bg-3d-stage span,body.
   .paper-dot{width:17px!important;height:17px!important}
 }
 @media(max-width:520px){
-  .reader-sky-toggle{display:none!important}
+  .reader-sky-toggle{display:inline-flex!important;width:40px!important;height:22px!important;flex-shrink:0}
+  .reader-sky-toggle .sky-orb{width:14px!important;height:14px!important;top:3px!important;left:3px!important}
+  [data-theme=dark] .reader-sky-toggle .sky-orb{transform:translate3d(18px,0,0)!important}
 }
 
 /* 2 Additional Ophthalmologist-Friendly Paper Tones (8 total!) + Warm Dimming */
@@ -1515,8 +1517,10 @@ body.is-tab-hidden .petals-layer span,body.is-tab-hidden .bg-3d-stage span,body.
 @media(max-width:767px){
   .topbar,.decor-aurora .workspace>.topbar{padding:0 10px!important;gap:6px!important;height:62px!important}
   .workspace{padding-top:62px!important}
-  .topbar .header-sky-toggle{display:none!important}
-  .topbar .search{flex:1 1 auto!important;width:auto!important;max-width:none!important;min-width:108px!important;padding:6px 9px!important;gap:5px!important;margin-left:0!important}
+  .topbar .header-sky-toggle{display:inline-flex!important;width:42px!important;height:24px!important;margin-left:0!important;flex-shrink:0}
+  .topbar .header-sky-toggle .sky-orb{width:16px!important;height:16px!important;top:3px!important;left:3px!important}
+  [data-theme=dark] .topbar .header-sky-toggle .sky-orb{transform:translate3d(18px,0,0)!important}
+  .topbar .search{flex:1 1 auto!important;width:auto!important;max-width:none!important;min-width:72px!important;padding:6px 9px!important;gap:5px!important;margin-left:0!important}
   .topbar .search input{font-size:12px!important;min-width:0}
   .topbar .search kbd{display:none!important}
   .toasts{top:70px!important;bottom:auto!important;left:12px!important;right:12px!important;max-width:none!important;pointer-events:none!important;z-index:90}
