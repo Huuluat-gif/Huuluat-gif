@@ -695,13 +695,13 @@ function UploadField({
   const abort = useRef<AbortController | null>(null),
     input = useRef<HTMLInputElement>(null);
   const sizes: Record<AssetKind, number> = {
-    image: 5,
-    pdf: 50,
+    image: 15,
+    pdf: 185,
     audio: 50,
     video: 250,
   };
   const accepts: Record<AssetKind, string> = {
-    image: "image/jpeg,image/png,image/webp",
+    image: "image/jpeg,image/png,image/webp,image/avif",
     pdf: "application/pdf",
     audio: "audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm",
     video: "video/mp4,video/webm,video/quicktime",
@@ -1248,9 +1248,14 @@ export default function AdminStudio({environment='production'}:{environment?:'pr
       setDesignData(result);
       setDesign(result.draft?.settings || result.published?.settings || design);
       setDesignDirty(false);
+      if (action === "publish") {
+        try {
+          localStorage.removeItem("lowf.decor.v1");
+        } catch {}
+      }
       inform(
         action === "publish"
-          ? "Giao diện mới đã được xuất bản."
+          ? "Giao diện mới đã được xuất bản. Tải lại trang chủ để xem ngay!"
           : "Đã lưu bản nháp. Website đang hiển thị chưa thay đổi.",
       );
     } catch (e) {
@@ -2685,7 +2690,7 @@ export default function AdminStudio({environment='production'}:{environment?:'pr
                               <input
                                 type="range"
                                 min="8"
-                                max="60"
+                                max="100"
                                 step="2"
                                 value={design.decor?.bgOpacity ?? 24}
                                 onChange={(e) =>
@@ -2702,7 +2707,7 @@ export default function AdminStudio({environment='production'}:{environment?:'pr
                             </Field>
                           </div>
                           <UploadField
-                            label="Hoặc tải ảnh nền toàn trang riêng từ máy của bạn"
+                            label="Hoặc tải ảnh nền nghệ thuật toàn trang riêng từ máy (tối đa 15 MB · JPG/PNG/WebP)"
                             kind="image"
                             userId={user.id}
                             value={design.decor?.bgImageAssetId}
@@ -2714,6 +2719,7 @@ export default function AdminStudio({environment='production'}:{environment?:'pr
                                   ...(design.decor || {}),
                                   bgImageAssetId: id,
                                   bgWallpaper: "custom",
+                                  bgOpacity: Math.max(design.decor?.bgOpacity ?? 24, 52),
                                 },
                               })
                             }

@@ -12,7 +12,13 @@ const schema=z.discriminatedUnion('action',[
  z.object({action:z.literal('restore'),versionId:z.uuid()}).strict()
 ]);
 async function snapshot(){const sql=getSQL();const rows=await sql`SELECT id,settings,status,created_at FROM lowf_design_versions WHERE status IN ('draft','published') OR id IN (SELECT id FROM lowf_design_versions ORDER BY created_at DESC LIMIT 100) ORDER BY created_at DESC`;const versions=rows.map(r=>({id:r.id,settings:r.settings,status:r.status,createdAt:r.created_at}));return{draft:versions.find(v=>v.status==='draft')||null,published:versions.find(v=>v.status==='published')||null,versions};}
-async function checkImage(settings:DesignSettings,userId:string){const id=settings.hero.imageAssetId;if(!id)return;const rows=await getSQL()`SELECT owner_id,kind FROM lowf_assets WHERE id=${id}::uuid`;if(!rows[0]||rows[0].kind!=='image'||![userId,'system'].includes(rows[0].owner_id))throw new HttpError(400,'Ảnh đầu trang chưa được tải lên hợp lệ.');}
+async function checkImage(settings:DesignSettings,userId:string){
+ const ids=[settings.hero.imageAssetId,settings.decor?.bgImageAssetId].filter((v):v is string=>typeof v==='string'&&v.length>0);
+ for(const id of ids){
+  const rows=await getSQL()`SELECT owner_id,kind FROM lowf_assets WHERE id=${id}::uuid`;
+  if(!rows[0]||rows[0].kind!=='image'||![userId,'system'].includes(rows[0].owner_id))throw new HttpError(400,'Ảnh giao diện chưa được tải lên hợp lệ.');
+ }
+}
 export const dynamic='force-dynamic';
 export const GET=route(async()=>{await requireAdmin();return json(await snapshot());});
 export const POST=route(async request=>{
