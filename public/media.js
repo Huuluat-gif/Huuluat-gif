@@ -2,7 +2,7 @@
    PDF.js 3.11.174 is fetched only when the first PDF is opened. */
 (() => {
   'use strict';
-  const MAX_PDF_BYTES = 30 * 1024 * 1024;
+  const MAX_PDF_BYTES = 80 * 1024 * 1024;
   const PDF_JS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
   const PDF_WORKER_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   let audioContext = null, master = null, audioTimer = null;
@@ -327,7 +327,7 @@
   }
   async function savePDF(file) {
     if (!file || typeof file.arrayBuffer !== 'function') throw new Error('Vui lòng chọn một tệp sách.');
-    if (!file.size || file.size > MAX_PDF_BYTES) throw new Error('Chọn tệp sách có dung lượng từ 1 byte đến 30 MB.');
+    if (!file.size || file.size > MAX_PDF_BYTES) throw new Error('Chọn tệp sách có dung lượng từ 1 byte đến 80 MB.');
     const lower = String(file.name || '').toLowerCase();
     const isEbookText = lower.endsWith('.epub') || lower.endsWith('.txt') || lower.endsWith('.md') || file.type === 'application/epub+zip' || file.type === 'text/plain' || file.type === 'text/markdown';
     if (isEbookText) {
@@ -591,6 +591,14 @@
     await task.promise;
     if (renderTask === task) renderTask = null;
     if (epoch !== renderEpoch) throw cancelled();
+    // Apply initial fitted size & reveal canvas IMMEDIATELY before text-layer/scan enhancement so Page 1 feels instant!
+    const preAspect = canvas.width / Math.max(1, canvas.height);
+    let preW = targetW, preH = Math.round(targetW / preAspect);
+    if (options.fitMode !== 'width' && preH > targetH) { preH = targetH; preW = Math.round(targetH * preAspect); }
+    canvas.style.setProperty('width', preW + 'px', 'important');
+    canvas.style.setProperty('height', preH + 'px', 'important');
+    canvas.style.setProperty('max-width', 'none', 'important');
+    if (typeof options.onCanvasReady === 'function') { try { options.onCanvasReady(); } catch (_) {} }
     let text = '', paragraphs = [];
     try {
       const content = await pdfPage.getTextContent();
@@ -663,9 +671,9 @@
         standardFontDataUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/',
         cMapPacked: true,
         disableAutoFetch: true,
-        disableStream: false,
+        disableStream: true,
         disableRange: false,
-        rangeChunkSize: 524288
+        rangeChunkSize: 131072
       });
       return cache.task.promise;
     })();
@@ -745,8 +753,13 @@
         if (canvas.closest('.pdf-page-stage')) canvas.closest('.pdf-page-stage').style.width = '';
 
         const nextP = pageNumber + (secondRendered ? 2 : 1);
-        if (nextP <= documentPDF.numPages) documentPDF.getPage(nextP).catch(() => {});
-        if (secondRendered && nextP + 1 <= documentPDF.numPages) documentPDF.getPage(nextP + 1).catch(() => {});
+        const warmPage = pNum => {
+          if (pNum > documentPDF.numPages) return;
+          documentPDF.getPage(pNum).then(pg => pg.getOperatorList().catch(() => {})).catch(() => {});
+        };
+        warmPage(nextP);
+        if (secondRendered) warmPage(nextP + 1);
+        else warmPage(nextP + 1);
 
         return {
           page: pageNumber,
@@ -763,7 +776,8 @@
         };
       } catch (error) {
         if (epoch !== renderEpoch || error.name === 'RenderingCancelledException' || error.name === 'AbortError') throw cancelled();
-        if (error.name === 'UnexpectedResponseException' && pdfCache?.id && remoteSources.get(pdfCache.id)?.fallbackUrl && remoteSources.get(pdfCache.id).url !== remoteSources.get(pdfCache.id).fallbackUrl) {
+        const isNetOrRespErr = error.name === 'UnexpectedResponseException' || /fetch|network|cors|failed|status/i.test(error.message || '');
+        if (isNetOrRespErr && pdfCache?.id && remoteSources.get(pdfCache.id)?.fallbackUrl && remoteSources.get(pdfCache.id).url !== remoteSources.get(pdfCache.id).fallbackUrl) {
           const src = remoteSources.get(pdfCache.id);
           remoteSources.set(pdfCache.id, { ...src, url: src.fallbackUrl });
           releaseCache(pdfCache); pdfCache = null;

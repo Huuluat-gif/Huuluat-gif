@@ -1897,4 +1897,150 @@ body.is-tab-hidden .petals-layer span,body.is-tab-hidden .bg-3d-stage span,body.
 .decor-hero-row-info strong{display:block;font-size:11.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .decor-hero-row-info small{display:block;font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .decor-hero-pick-tag{font-size:9.5px;font-weight:700;padding:3px 7px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--green);white-space:nowrap;flex-shrink:0}
+
+/* ==========================================================================
+   22. Modern Curated Gallery Refresh (Inspired by recent.design & Editorial Swiss UI)
+   Refined hairlines, generous card stages, tactile 3D jacket lift, crisp pills,
+   high-contrast typography & floating mobile dock — preserves all 12 Lowf seasons & 3D
+   ========================================================================== */
+.intro h1,.page-intro h1,.hero h2{letter-spacing:-.028em}
+.stat strong,.filter small,.book-meta,.hero-chips span,.reading-stats strong{font-variant-numeric:tabular-nums}
+
+/* Tactile glass-edge inner highlight on major surfaces */
+.hero,.stat,.continue,.bento-card,.widget,.review-featured,.review-card{
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 1px 2px rgba(15,28,20,.04),0 14px 36px -22px rgba(15,28,20,.14);
+}
+[data-theme=dark] .hero,[data-theme=dark] .stat,[data-theme=dark] .continue,[data-theme=dark] .bento-card,[data-theme=dark] .widget,[data-theme=dark] .review-featured,[data-theme=dark] .review-card{
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 16px 38px -22px rgba(0,0,0,.5);
+}
+
+/* Gallery-grade Curated Book Cards */
+.book-grid{gap:22px 18px}
+.book-card{
+  display:flex;flex-direction:column;
+  padding:10px 10px 12px;border-radius:18px;
+  background:var(--surface);
+  border:1px solid color-mix(in srgb,var(--line) 86%,transparent);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.65),0 2px 8px -4px rgba(16,28,20,.06);
+  transition:transform .28s cubic-bezier(.22,1,.36,1),border-color .22s ease,box-shadow .28s ease;
+}
+[data-theme=dark] .book-card{
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 6px 20px -10px rgba(0,0,0,.42);
+}
+.book-card:hover{
+  transform:translate3d(0,-4px,0);
+  border-color:color-mix(in srgb,var(--green) 36%,var(--line));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 20px 38px -22px rgba(16,32,22,.22);
+}
+[data-theme=dark] .book-card:hover{
+  border-color:color-mix(in srgb,var(--green) 48%,var(--line));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 22px 42px -20px rgba(0,0,0,.62);
+}
+.book-cover{
+  position:relative;border-radius:13px!important;padding:14px 12px!important;
+  perspective:850px;overflow:hidden;
+  background:radial-gradient(circle at 50% 24%,color-mix(in srgb,var(--surface) 78%,transparent),transparent 72%),linear-gradient(155deg,color-mix(in srgb,var(--soft) 88%,var(--bg)) 0%,color-mix(in srgb,var(--mint) 48%,var(--bg)) 100%)!important;
+  border:1px solid color-mix(in srgb,var(--line) 72%,transparent)!important;
+}
+[data-theme=dark] .book-cover{
+  background:radial-gradient(circle at 50% 22%,rgba(255,255,255,.06),transparent 68%),linear-gradient(155deg,#1d2b23 0%,#15201a 100%)!important;
+  border-color:rgba(255,255,255,.07)!important;
+}
+.book-jacket{
+  transform-origin:center bottom;
+  box-shadow:0 12px 24px -10px rgba(14,24,18,.34),4px 6px 14px rgba(14,24,18,.14)!important;
+  transition:transform .34s cubic-bezier(.22,1,.36,1),box-shadow .34s ease!important;
+}
+.book-card:hover .book-jacket{
+  transform:translate3d(0,-7px,12px) rotateY(-6deg) rotateX(2deg) scale(1.03)!important;
+  box-shadow:12px 22px 34px -12px rgba(14,24,18,.42),3px 8px 16px rgba(14,24,18,.18)!important;
+}
+.format-tag{
+  font-size:9px!important;font-weight:700!important;letter-spacing:.35px;
+  padding:4px 8px!important;border-radius:999px!important;
+  background:color-mix(in srgb,var(--surface) 88%,transparent)!important;
+  border:1px solid color-mix(in srgb,var(--line) 85%,transparent)!important;
+  color:var(--ink)!important;
+  box-shadow:0 4px 12px -4px rgba(0,0,0,.14);
+}
+[data-theme=dark] .format-tag{
+  background:rgba(16,24,20,.82)!important;border-color:rgba(255,255,255,.14)!important;color:#eef2ec!important;
+}
+.book-card h3{
+  font-size:13.5px!important;font-weight:600;line-height:1.35;letter-spacing:-.015em;
+  margin-top:11px!important;padding:0 2px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.book-card .author{font-size:11px!important;padding:0 2px;margin-top:3px!important;opacity:.78}
+.book-card .book-meta{
+  font-size:10px!important;padding:0 2px;margin:7px 0 10px!important;
+  opacity:.82;letter-spacing:.01em;
+}
+.book-card-actions .button-soft{
+  border-radius:11px!important;font-size:11px!important;font-weight:600!important;
+  min-height:36px!important;
+  background:color-mix(in srgb,var(--soft) 80%,var(--surface))!important;
+  border:1px solid color-mix(in srgb,var(--line) 90%,transparent)!important;
+  transition:background-color .18s ease,color .18s ease,border-color .18s ease,transform .18s ease;
+}
+.book-card:hover .book-card-actions .button-soft{
+  background:var(--green)!important;color:#fff!important;border-color:var(--green)!important;
+}
+[data-theme=dark] .book-card:hover .book-card-actions .button-soft{
+  color:#0f1913!important;
+}
+
+/* Crisp Swiss Filter Pills (recent.design Discovery Bar) */
+.filter{
+  border-radius:999px!important;padding:7px 13px!important;font-size:11px!important;font-weight:600!important;
+  border:1px solid color-mix(in srgb,var(--line) 92%,transparent)!important;
+  background:var(--surface)!important;
+  transition:transform .16s ease,border-color .16s ease,background-color .16s ease,color .16s ease,box-shadow .16s ease!important;
+}
+.filter:hover{
+  transform:translateY(-1px);
+  border-color:color-mix(in srgb,var(--green) 42%,var(--line))!important;
+}
+.filter.active{
+  background:var(--ink)!important;color:var(--bg)!important;border-color:var(--ink)!important;
+  box-shadow:0 8px 18px -10px rgba(15,24,18,.38);
+}
+[data-theme=dark] .filter.active{
+  background:var(--green)!important;color:#0e1812!important;border-color:var(--green)!important;
+}
+
+/* Refined Command Search Bar & Topbar Hairline */
+.topbar{border-bottom:1px solid color-mix(in srgb,var(--line) 82%,transparent)!important}
+.topbar .search{
+  border-radius:999px!important;padding:8px 14px!important;
+  background:color-mix(in srgb,var(--surface) 92%,var(--bg))!important;
+  border:1px solid color-mix(in srgb,var(--line) 90%,transparent)!important;
+}
+.topbar .search kbd{
+  border-radius:6px;padding:1px 6px;font-size:9.5px;font-weight:600;
+  background:var(--soft);border:1px solid var(--line);
+}
+.library-search-box{border-radius:14px!important;height:44px!important}
+.library-sort{border-radius:12px!important;padding:7px 12px!important}
+
+/* Modern Floating Pill Dock on Mobile (recent.design / iOS gallery craft) */
+@media(max-width:767px){
+  .book-card{padding:8px 8px 10px;border-radius:15px}
+  .book-cover{padding:10px 8px!important;border-radius:11px!important}
+  .book-card h3{font-size:12.5px!important}
+  .book-card-actions .button-soft{font-size:10.5px!important;padding:7px 9px!important}
+  .bottom-tabs{
+    left:10px!important;right:10px!important;bottom:calc(8px + env(safe-area-inset-bottom))!important;
+    width:auto!important;border-radius:20px!important;
+    border:1px solid color-mix(in srgb,var(--line) 90%,transparent)!important;
+    box-shadow:0 16px 36px -12px rgba(12,22,16,.28),inset 0 1px 0 rgba(255,255,255,.55)!important;
+    padding:6px 6px!important;
+  }
+  [data-theme=dark] .bottom-tabs{
+    background:rgba(20,30,24,.96)!important;
+    border-color:rgba(255,255,255,.1)!important;
+    box-shadow:0 18px 40px -10px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.07)!important;
+  }
+  .workspace{padding-bottom:92px!important}
+}
 .cover-tpl-thumb img{width:100%;height:100%;object-fit:cover;display:block}

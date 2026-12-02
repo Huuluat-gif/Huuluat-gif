@@ -60,7 +60,7 @@
       window.lucide?.createIcons();
     }
     if(announce){
-      bridge.toast(toolsVisible?'Đã hiện thanh công cụ đọc, nghe, ghi chú và bút.':'Chế độ tập trung: đã ẩn thanh công cụ. Bấm biểu tượng con mắt để bật lại.');
+      bridge.toast(toolsVisible?'Đã hiện thanh công cụ ghi chú, dịch, nghe đọc và bút.':'Đã ẩn thanh công cụ ghi chú, dịch và nghe. Bấm "Mở ghi chú" ở góc trên để bật lại.');
     }
   }
   function setTab(name){
@@ -205,7 +205,7 @@
   }
   async function deleteWord(id){if(!own())return;await bridge.api('/api/reader/vocabulary/'+encodeURIComponent(id),{method:'DELETE'});words=words.filter(w=>w.id!==id);renderVocabulary();}
   function openVocabulary(){vocabularyDialog.showModal();loadVocabulary(false,true);}
-  function resizePDF(){const layer=$('#pdfTextLayer'),renderWidth=Number(layer.dataset.renderWidth);if(renderWidth){const width=$('#pdfPageStage').clientWidth;if(width)layer.style.transform=`scale(${width/renderWidth})`;}}
+  function resizePDF(){const layer=$('#pdfTextLayer'),renderWidth=Number(layer.dataset.renderWidth);if(renderWidth){const width=$('#pdfCanvas')?.clientWidth||$('#pdfLeaf1')?.clientWidth||$('#pdfPageStage')?.clientWidth;if(width)layer.style.transform=`scale(${width/renderWidth})`;}}
   const resizeObserver=new ResizeObserver(resizePDF);resizeObserver.observe($('#pdfPageStage'));
   function readerChanged(){
     const next=bridge.getContext(),nextKey=key(next);context=next;

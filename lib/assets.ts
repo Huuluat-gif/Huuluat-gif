@@ -14,7 +14,7 @@ export const assetKindSchema = z.enum(['image', 'pdf', 'audio', 'video']);
 export type AssetKind = z.infer<typeof assetKindSchema>;
 export const ASSET_RULES: Record<AssetKind, { bytes: number; types: string[]; extensions: string[] }> = {
   image: { bytes: 5 * 1024 * 1024, types: ['image/jpeg', 'image/png', 'image/webp', 'image/avif'], extensions: ['jpg', 'jpeg', 'png', 'webp', 'avif'] },
-  pdf: { bytes: 50 * 1024 * 1024, types: ['application/pdf'], extensions: ['pdf'] },
+  pdf: { bytes: 185 * 1024 * 1024, types: ['application/pdf'], extensions: ['pdf'] },
   audio: { bytes: 50 * 1024 * 1024, types: ['audio/mpeg', 'audio/mp3', 'audio/mp4', 'audio/ogg', 'audio/wav', 'audio/x-wav', 'audio/webm', 'audio/flac'], extensions: ['mp3', 'm4a', 'ogg', 'wav', 'webm', 'flac'] },
   video: { bytes: 250 * 1024 * 1024, types: ['video/mp4', 'video/webm', 'video/quicktime'], extensions: ['mp4', 'webm', 'mov'] },
 };
