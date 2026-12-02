@@ -156,7 +156,7 @@ export const GET = route(async (request) => {
     'Content-Type': 'application/json; charset=utf-8',
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': isPublicResp
-      ? 'public, max-age=30, stale-while-revalidate=300'
+      ? 'public, max-age=30, s-maxage=120, stale-while-revalidate=600'
       : 'private, no-store, max-age=0',
   };
   if (!isPublicResp) headers.Vary = 'Cookie';

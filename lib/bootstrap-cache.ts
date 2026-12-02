@@ -17,11 +17,37 @@ export interface CachedCatalogSnapshot {
   rows: CachedCatalogRow[];
   publishedDesign: Record<string, unknown> | null;
   expiresAt: number;
+  staleUntil: number;
 }
 
-const TTL_MS = 60_000;
+const FRESH_TTL_MS = 180_000;
+const STALE_TTL_MS = 1_800_000;
 let cached: CachedCatalogSnapshot | null = null;
 let inflight: Promise<CachedCatalogSnapshot> | null = null;
+
+function refreshInBackground(
+  loader: () => Promise<{ rows: CachedCatalogRow[]; publishedDesign: Record<string, unknown> | null }>
+): Promise<CachedCatalogSnapshot> {
+  if (inflight) return inflight;
+  inflight = loader()
+    .then(({ rows, publishedDesign }) => {
+      const now = Date.now();
+      const snap: CachedCatalogSnapshot = {
+        rows,
+        publishedDesign,
+        expiresAt: now + FRESH_TTL_MS,
+        staleUntil: now + STALE_TTL_MS,
+      };
+      cached = snap;
+      inflight = null;
+      return snap;
+    })
+    .catch((err) => {
+      inflight = null;
+      throw err;
+    });
+  return inflight;
+}
 
 export function getCachedCatalog(): CachedCatalogSnapshot | null {
   if (cached && cached.expiresAt > Date.now()) {
@@ -33,25 +59,16 @@ export function getCachedCatalog(): CachedCatalogSnapshot | null {
 export async function getOrLoadPublicCatalog(
   loader: () => Promise<{ rows: CachedCatalogRow[]; publishedDesign: Record<string, unknown> | null }>
 ): Promise<CachedCatalogSnapshot> {
-  const hit = getCachedCatalog();
-  if (hit) return hit;
-  if (inflight) return inflight;
-  inflight = loader()
-    .then(({ rows, publishedDesign }) => {
-      const snap: CachedCatalogSnapshot = {
-        rows,
-        publishedDesign,
-        expiresAt: Date.now() + TTL_MS,
-      };
-      cached = snap;
-      inflight = null;
-      return snap;
-    })
-    .catch((err) => {
-      inflight = null;
-      throw err;
-    });
-  return inflight;
+  const now = Date.now();
+  if (cached && cached.expiresAt > now) {
+    return cached;
+  }
+  if (cached && cached.staleUntil > now) {
+    // Serve warm snapshot instantaneously while refreshing in the background
+    void refreshInBackground(loader).catch(() => {});
+    return cached;
+  }
+  return refreshInBackground(loader);
 }
 
 export function invalidateBootstrapCache(): void {
