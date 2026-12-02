@@ -2170,8 +2170,12 @@ body.is-tab-hidden .petals-layer span,body.is-tab-hidden .bg-3d-stage span,body.
   background:linear-gradient(105deg,rgba(14,22,18,.84) 0%,rgba(14,22,18,.58) 54%,rgba(14,22,18,.28) 100%);
 }
 .hero.has-hero-image .hero-copy{position:relative;z-index:3}
-.hero.has-hero-image .hero-art{position:relative;z-index:2}
-.hero.has-hero-image .hero-landmark-3d{z-index:2;filter:drop-shadow(0 12px 24px rgba(0,0,0,.22))}
+.hero.has-hero-image .hero-art{position:relative;z-index:2;filter:drop-shadow(0 16px 28px rgba(0,0,0,.28))}
+.hero.has-hero-image .hero-landmark-3d{z-index:3;filter:drop-shadow(0 12px 24px rgba(0,0,0,.28))}
+[data-theme=dark] .season-stage-widget{
+  background:linear-gradient(160deg,rgba(22,36,28,.92) 0%,rgba(14,23,18,.94) 100%)!important;
+  border-color:rgba(255,255,255,.1)!important;
+}
 .decor-custom-bg-card{padding:11px 12px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}
 .decor-wp-custom-preview{position:relative;margin-top:7px;height:78px;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
 .decor-wp-custom-preview img{width:100%;height:100%;object-fit:cover;display:block}
