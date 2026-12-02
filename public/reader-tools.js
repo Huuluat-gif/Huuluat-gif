@@ -16,11 +16,10 @@
   let annotations=[],annotationMore=false,annotationOffset=0,annotationLoading=false;
   let selected=null,editId=null,color='yellow',translation=null,penMode=false,drawing=null,pen=null;
   let words=[],wordOffset=0,wordsMore=false,wordLoading=false,wordsLoadedFor='',vocabularyEpoch=0;
-  let toolsVisible=window.innerWidth>760;
+  let toolsVisible=true;
   try{
-    const savedVis=localStorage.getItem('lowf.reader.toolsHidden');
+    const savedVis=localStorage.getItem('lowf.reader.toolsHidden.v2');
     if(savedVis==='1')toolsVisible=false;
-    else if(savedVis==='0')toolsVisible=true;
   }catch{}
   const uid=()=>String(bridge.getContext().user?.id||'');
   const key=c=>[c.bookId,c.chapter,c.page,String(c.user?.id||'')].join('|');
@@ -32,7 +31,7 @@
   const toolButton=(action,text,extra='')=>`<button type="button" data-reader-tool="${action}" ${extra}>${text}</button>`;
   const ribbon=document.createElement('div');ribbon.className='reader-tool-ribbon';
   ribbon.setAttribute('aria-label','Công cụ đọc sách');
-  ribbon.innerHTML=toolButton('notes','<span aria-hidden="true">▤</span> Ghi chú')+toolButton('translate','<span aria-hidden="true">Aあ</span> Dịch & IPA')+toolButton('speech','<span aria-hidden="true">◖</span> Nghe đọc')+toolButton('pen','<span aria-hidden="true">✎</span> Bút', 'aria-pressed="false"')+toolButton('vocabulary','Từ đã lưu');
+  ribbon.innerHTML=toolButton('notes','<span aria-hidden="true">▤</span> Ghi chú')+toolButton('quick-highlight','<span aria-hidden="true">🖍</span> Highlight')+toolButton('translate','<span aria-hidden="true">Aあ</span> Dịch & IPA')+toolButton('speech','<span aria-hidden="true">◖</span> Nghe đọc')+toolButton('pen','<span aria-hidden="true">✎</span> Bút', 'aria-pressed="false"')+toolButton('vocabulary','Từ đã lưu');
   workspace.before(ribbon);
   const panel=document.createElement('aside');panel.className='reader-tools-panel';panel.hidden=true;panel.dataset.readerPanel='';panel.setAttribute('aria-label','Ghi chú, dịch và nghe sách');
   panel.innerHTML=`<div class="reader-tools-heading"><div><small>KHÔNG GIAN CỦA RIÊNG BẠN</small><h2>Bên lề trang sách</h2></div>${toolButton('panel-close','×','class="reader-tool-close" aria-label="Đóng công cụ"')}</div><div class="reader-tools-tabs" role="tablist" aria-label="Công cụ đọc"><button role="tab" id="rt-tab-notes" aria-controls="rt-pane-notes" data-reader-tool="notes" aria-selected="true">Ghi chú</button><button role="tab" id="rt-tab-translate" aria-controls="rt-pane-translate" data-reader-tool="translate" aria-selected="false">Dịch</button><button role="tab" id="rt-tab-speech" aria-controls="rt-pane-speech" data-reader-tool="speech" aria-selected="false">Nghe</button><button role="tab" id="rt-tab-vocabulary" aria-controls="rt-pane-vocabulary" data-reader-tool="vocabulary" aria-selected="false">Từ vựng</button></div><div id="rt-pane-notes" class="reader-tool-pane" role="tabpanel" aria-labelledby="rt-tab-notes"><div class="reader-location"></div><p class="reader-tool-help">Bôi chọn một đoạn để highlight hoặc ghi lại suy nghĩ của bạn. Ghi chú chỉ hiển thị với tài khoản của bạn.</p><div class="reader-quote" id="readerQuote" hidden></div><div class="reader-colors" role="group" aria-label="Màu đánh dấu">${Object.entries(colors).map(([c,label])=>toolButton('color',`<span class="reader-color-dot ${c}"></span><span class="sr-only">${label}</span>`,`data-color="${c}" aria-label="${label}" aria-pressed="${c===color}"`)).join('')}</div><label class="reader-field">Ghi chú của bạn<textarea id="readerNote" maxlength="4000" rows="4" placeholder="Một ý tưởng đáng giữ lại…"></textarea></label><div class="reader-tool-actions">${toolButton('note-save','Lưu ghi chú','class="reader-primary"')}${toolButton('note-clear','Bỏ chọn')}</div><p class="reader-tool-status" id="noteStatus" role="status"></p><div class="reader-pen-controls"><div><strong>Viết tay trên trang</strong><small>Dùng chuột, ngón tay hoặc bút cảm ứng.</small></div><div class="reader-tool-actions">${toolButton('pen-toggle','Bật bút','aria-pressed="false"')}${toolButton('pen-undo','Hoàn tác nét')}</div><p class="reader-tool-help" id="penStatus">Tắt bút để cuộn trang và chọn văn bản.</p><p class="reader-tool-help">Nét bút gắn theo vị trí trang. Highlight bám theo văn bản khi đổi cỡ chữ.</p></div><div class="reader-notes-heading"><h3>Ghi chú trang này</h3><span id="readerNoteCount">0</span></div><div id="readerNotes"></div><button type="button" data-reader-tool="notes-more" id="notesMore" hidden>Xem thêm ghi chú của sách</button></div><div id="rt-pane-translate" class="reader-tool-pane" role="tabpanel" aria-labelledby="rt-tab-translate" hidden><p class="reader-tool-help">Chọn từ hoặc đoạn ngắn trong sách. Bạn cũng có thể nhập nội dung bên dưới. IPA được tra cho từng từ tiếng Anh khi từ điển có dữ liệu.</p><label class="reader-field">Từ / đoạn cần dịch<textarea id="translateText" maxlength="500" rows="3" placeholder="Ví dụ: curiosity"></textarea></label><small class="reader-byte-count" id="translationLimit">0 / 500 byte</small><div class="reader-language-fields"><label class="reader-field">Từ<select id="translateSource">${Object.entries(languages).map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label><label class="reader-field">Sang<select id="translateTarget">${Object.entries(languages).map(([v,t])=>`<option value="${v}" ${v==='vi'?'selected':''}>${t}</option>`).join('')}</select></label></div>${toolButton('lookup','Dịch đoạn đã chọn','class="reader-primary reader-wide"')}<p id="translationStatus" class="reader-tool-status" role="status"></p><div id="translationResult" class="reader-translation-result" hidden></div><p class="reader-tool-help reader-provider-note">Dịch bằng MyMemory; IPA tiếng Anh từ CMU/ipa-dict và Free Dictionary. Chỉ đoạn bạn bấm dịch được gửi đi. Bản dịch tự động có thể chưa sát ngữ cảnh.</p></div><div id="rt-pane-speech" class="reader-tool-pane" role="tabpanel" aria-labelledby="rt-tab-speech" hidden><p class="reader-tool-help">Chọn 1 trong 6 phong cách giọng đọc truyền cảm, nghe thử trực tiếp và theo dõi từng đoạn được tô sáng tự động.</p><div id="readerSpeech"></div></div><div id="rt-pane-vocabulary" class="reader-tool-pane" role="tabpanel" aria-labelledby="rt-tab-vocabulary" hidden><p class="reader-tool-help">Từ bạn chủ động lưu khi đọc, đồng bộ theo tài khoản.</p><div class="reader-vocabulary-host"></div></div>`;
@@ -43,14 +42,12 @@
   function status(id,message,error=false){const node=$(id);node.textContent=message;node.classList.toggle('reader-error',error);}
   function setToolsVisibility(visible,{announce=false}={}){
     toolsVisible=!!visible;
-    try{localStorage.setItem('lowf.reader.toolsHidden',toolsVisible?'0':'1');}catch{}
+    try{localStorage.setItem('lowf.reader.toolsHidden.v2',toolsVisible?'0':'1');}catch{}
     reader.classList.toggle('reader-focus-clean',!toolsVisible);
     ribbon.hidden=!toolsVisible;
     if(!toolsVisible){
       hidePanel();
       if(penMode)setPenMode(false);
-      selectionBar.hidden=true;
-      window.getSelection()?.removeAllRanges();
     }
     const eyeBtn=$('#readerEyeToggle',reader);
     if(eyeBtn){
@@ -77,14 +74,18 @@
   function noteSelection(value){selected=value;editId=null;$('#readerQuote').hidden=!value?.quote;$('#readerQuote').textContent=value?.quote||'';$('#readerNote').value='';$('#readerNote').placeholder=value?.quote?'Điều gì khiến bạn dừng lại ở đoạn này?':'Một ý tưởng đáng giữ lại…';status('#noteStatus','');}
   function rootOffset(root,node,offset){const range=document.createRange();range.selectNodeContents(root);range.setEnd(node,offset);return range.toString().length;}
   function captureSelection(){
-    if(!reader.open||!context.ready||penMode||!toolsVisible){selectionBar.hidden=true;return;}
+    if(!reader.open||!context.ready||penMode){selectionBar.hidden=true;return;}
     const selection=window.getSelection();if(!selection?.rangeCount||selection.isCollapsed){selectionBar.hidden=true;return;}
     const range=selection.getRangeAt(0),root=textRoot();
-    if(!root.contains(range.startContainer)||!root.contains(range.endContainer)){selectionBar.hidden=true;return;}
+    if(!root||!root.contains(range.startContainer)||!root.contains(range.endContainer)){selectionBar.hidden=true;return;}
     const quote=range.toString();if(!quote.trim()||quote.length>3000){selectionBar.hidden=true;return;}
     const value={quote,anchor:{start:rootOffset(root,range.startContainer,range.startOffset),end:rootOffset(root,range.endContainer,range.endOffset)}};
     if(selected?.quote!==value.quote||selected?.anchor?.start!==value.anchor.start||selected?.anchor?.end!==value.anchor.end)noteSelection(value);const rect=range.getBoundingClientRect();selectionBar.hidden=false;
-    const width=selectionBar.offsetWidth;selectionBar.style.left=Math.max(8,Math.min(innerWidth-width-8,rect.left+(rect.width-width)/2))+'px';selectionBar.style.top=Math.max(100,Math.min(innerHeight-72,rect.top-48))+'px';
+    const width=selectionBar.offsetWidth;
+    const preferBelow=window.innerWidth<=760&&rect.top<140;
+    const topPos=preferBelow?Math.min(innerHeight-76,rect.bottom+10):Math.max(58,Math.min(innerHeight-76,rect.top-50));
+    selectionBar.style.left=Math.max(8,Math.min(innerWidth-width-8,rect.left+(rect.width-width)/2))+'px';
+    selectionBar.style.top=topPos+'px';
   }
   function unwrapHighlights(root){$$('mark[data-annotation-id]',root).forEach(mark=>mark.replaceWith(...mark.childNodes));root.normalize();}
   function renderHighlights(){
@@ -216,6 +217,7 @@
   async function handle(button){
     const action=button.dataset.readerTool,id=button.dataset.id;
     if(action==='toggle-tools-visibility'){setToolsVisibility(!toolsVisible,{announce:true});return;}
+    if(action==='quick-highlight'){if(selected?.quote){await saveNote(true);bridge.toast('🖍️ Đã tô sáng (Highlight) đoạn chữ đã chọn!');}else{setTab('notes');bridge.toast('Hãy bôi đen đoạn chữ trong sách rồi bấm Highlight hoặc ghi chú ngay.');}return;}
     if(['notes','translate','speech','vocabulary'].includes(action)){setTab(action);return;}
     if(action==='panel-close'){hidePanel();return;}
     if(action==='color'){chooseColor(button.dataset.color);return;}
@@ -242,6 +244,7 @@
   document.addEventListener('click',event=>{const button=event.target.closest('[data-reader-tool]');if(button&&!button.disabled){handle(button).catch(error=>bridge.toast(error.message));return;}const mark=event.target.closest('mark[data-annotation-id]');if(mark&&reader.open&&window.getSelection()?.isCollapsed)editNote(mark.dataset.annotationId);});
   selectionBar.addEventListener('pointerdown',event=>event.preventDefault());
   reader.addEventListener('pointerup',event=>{if(!event.target.closest('[data-reader-panel],.reader-tool-ribbon,.reader-selection-bar,.reader-ink'))setTimeout(captureSelection,0);});
+  reader.addEventListener('touchend',event=>{if(!event.target.closest('[data-reader-panel],.reader-tool-ribbon,.reader-selection-bar,.reader-ink'))setTimeout(captureSelection,60);},{passive:true});
   let selectionFrame=0;
   document.addEventListener('selectionchange',()=>{if(!reader.open||selectionFrame)return;selectionFrame=requestAnimationFrame(()=>{selectionFrame=0;captureSelection();});});
   reader.addEventListener('keyup',event=>{if(event.key==='Shift'||event.key.startsWith('Arrow'))captureSelection();});

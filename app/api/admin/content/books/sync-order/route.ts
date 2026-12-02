@@ -4,6 +4,7 @@ import { requireAdmin } from '@/lib/auth/server';
 import { route, json, assertSameOrigin, parseBody } from '@/lib/api';
 import { rateLimit } from '@/lib/rate-limit';
 import { isR2Configured } from '@/lib/r2';
+import { invalidateBootstrapCache } from '@/lib/bootstrap-cache';
 
 export const dynamic = 'force-dynamic';
 const categoryEnum = z.enum([
@@ -17,6 +18,7 @@ const syncOrderSchema = z.object({
     sortOrder: z.number().int().min(0).max(999999),
     category: categoryEnum.optional(),
     status: z.enum(['published', 'draft', 'needs_review', 'ready']).optional(),
+    kind: z.enum(['pdf', 'epub']).optional(),
   })).max(2000),
   archiveOthers: z.boolean().optional(),
   keepIds: z.array(z.string().min(1).max(80)).max(2000).optional(),
@@ -154,11 +156,24 @@ export const POST = route(async (request: Request) => {
       continue;
     }
     const covOnR2 = !cur.coverId || r2AssetIds.has(cur.coverId);
-    const pdfOnR2 = !cur.pdfId || r2AssetIds.has(cur.pdfId);
-    if (cur.coverId && r2AssetIds.has(cur.coverId)) r2CoverMap[o.id] = cur.coverId;
-    if (cur.pdfId && r2AssetIds.has(cur.pdfId)) r2PdfMap[o.id] = cur.pdfId;
-    if (!cur.pdfId) existingEpubIds.push(o.id);
-    if (!r2Active || (covOnR2 && pdfOnR2)) {
+    const needsPdf = o.kind === 'pdf';
+    const pdfOnR2 = needsPdf
+      ? Boolean(cur.pdfId && r2AssetIds.has(cur.pdfId))
+      : (!cur.pdfId || r2AssetIds.has(cur.pdfId));
+    if (cur.coverId && r2AssetIds.has(cur.coverId)) {
+      r2CoverMap[o.id] = cur.coverId;
+    } else if (r2Active) {
+      const prevCov = r2ByName.get(`image:${o.id}.jpg`);
+      if (prevCov) r2CoverMap[o.id] = prevCov;
+    }
+    if (cur.pdfId && r2AssetIds.has(cur.pdfId)) {
+      r2PdfMap[o.id] = cur.pdfId;
+    } else if (r2Active && needsPdf) {
+      const prevPdf = r2ByName.get(`pdf:${o.id}.pdf`);
+      if (prevPdf) r2PdfMap[o.id] = prevPdf;
+    }
+    if (!cur.pdfId && !needsPdf) existingEpubIds.push(o.id);
+    if ((!r2Active && (!needsPdf || Boolean(cur.pdfId))) || (r2Active && covOnR2 && pdfOnR2)) {
       updatedIds.push(o.id);
     }
   }
@@ -177,6 +192,8 @@ export const POST = route(async (request: Request) => {
     `;
     archivedCount = archived.length;
   }
+
+  if (updatedCount > 0 || archivedCount > 0) invalidateBootstrapCache();
 
   return json({
     storageBackend: r2Active ? 'r2' : 'vercel-blob',

@@ -566,21 +566,23 @@
   function computeAvailableBox(canvas) {
     const scroller = canvas.closest('.reader-scroll');
     const zen = !!document.querySelector('#reader.reader-zen-mode');
-    const isMobile = window.innerWidth < 768;
-    const padX = isMobile ? 20 : (zen ? 48 : 132);
-    const padY = isMobile ? 42 : (zen ? 54 : 82);
-    const rawW = scroller && scroller.clientWidth > 120 ? scroller.clientWidth : window.innerWidth;
-    const rawH = scroller && scroller.clientHeight > 120 ? scroller.clientHeight : Math.max(340, window.innerHeight - (zen ? 72 : 245));
-    return { availW: Math.max(240, rawW - padX), availH: Math.max(260, rawH - padY) };
+    const vw = window.innerWidth;
+    const isMobile = vw < 768;
+    const isTablet = vw >= 768 && vw < 1180;
+    const padX = isMobile ? 12 : isTablet ? (zen ? 24 : 44) : (zen ? 44 : 112);
+    const padY = isMobile ? 14 : isTablet ? (zen ? 24 : 34) : (zen ? 40 : 52);
+    const rawW = scroller && scroller.clientWidth > 120 ? scroller.clientWidth : vw;
+    const rawH = scroller && scroller.clientHeight > 120 ? scroller.clientHeight : Math.max(360, window.innerHeight - (zen ? 56 : isMobile ? 185 : 215));
+    return { availW: Math.max(260, rawW - padX), availH: Math.max(300, rawH - padY) };
   }
   async function renderSinglePdfPage(pdfPage, canvas, targetW, targetH, textLayer, options, epoch, isSpread) {
     const baseViewport = pdfPage.getViewport({ scale: 1 });
     const isMobile = window.innerWidth < 768;
     const dpr = isMobile
-      ? Math.min(Math.max(window.devicePixelRatio || 1, 1.4), 1.8)
-      : Math.min(Math.max(window.devicePixelRatio || 1, 1.75), 2.25);
-    const maxW = isMobile ? 1360 : 2100;
-    const maxH = isMobile ? 1800 : 2700;
+      ? Math.min(Math.max(window.devicePixelRatio || 1, 1.35), 1.65)
+      : Math.min(Math.max(window.devicePixelRatio || 1, 1.7), 2.15);
+    const maxW = isMobile ? 1240 : 2040;
+    const maxH = isMobile ? 1720 : 2640;
     const pixelScale = Math.min((targetW * dpr) / baseViewport.width, maxW / baseViewport.width, maxH / baseViewport.height);
     const viewport = pdfPage.getViewport({ scale: Math.max(1.1, pixelScale) });
     canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);

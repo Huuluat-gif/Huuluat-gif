@@ -937,7 +937,8 @@ export default function AdminStudio({environment='production'}:{environment?:'pr
     const params=new URLSearchParams(window.location.search),requested=params.get('tab');
     if(requested&&tabs.some(t=>t.id===requested)){
       const action=['add','new'].includes(params.get('action')||'')?'&action=add':'';
-      setAdminReturnPath(`/admin?tab=${requested}${action}`);
+      const auto=params.get('autosync')?`&autosync=${encodeURIComponent(params.get('autosync')||'')}`:'';
+      setAdminReturnPath(`/admin?tab=${requested}${action}${auto}`);
     }
   },[]);
   useEffect(()=>{
@@ -4305,8 +4306,8 @@ function BulkPdfImporter({ userId, onDone }: { userId: string; onDone: (items: R
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       setProgress(`Đang tải & tối ưu (${i + 1}/${files.length}): ${file.name}`);
-      if (file.size > 50 * 1024 * 1024) {
-        failed.push(`${file.name}: vượt quá 50 MB`);
+      if (file.size > 185 * 1024 * 1024) {
+        failed.push(`${file.name}: vượt quá 185 MB`);
         continue;
       }
       try {
@@ -4349,7 +4350,7 @@ function BulkPdfImporter({ userId, onDone }: { userId: string; onDone: (items: R
     <div className={styles.notice} style={{ alignItems: "flex-start", gap: 14, flexWrap: "wrap" }}>
       <BookOpen size={20} />
       <div style={{ flex: 1, minWidth: 240 }}>
-        <strong>📚 Nhập hàng loạt nhiều sách PDF cùng lúc (tối đa 50 MB / file)</strong>
+        <strong>📚 Nhập hàng loạt nhiều sách PDF cùng lúc (tối đa 185 MB / file)</strong>
         <p style={{ marginTop: 4 }}>
           Chọn cùng lúc 10–50 file PDF từ máy tính — Lowf Studio tự đặt tên sách gọn đẹp, lưu an toàn lên kho Cloudflare R2 (10 GB miễn phí · $0 egress) và mặc định đặt trạng thái <b>Cần rà soát</b> để bạn duyệt bìa &amp; thông tin trước khi xuất bản.
         </p>
@@ -4436,7 +4437,7 @@ function LocalLibrarySyncPanel({
   onSynced: (items: RecordItem[]) => void;
 }) {
   const [sourceUrl, setSourceUrl] = useState("http://127.0.0.1:4321");
-  const [mode, setMode] = useState<SyncMode>("free-tier");
+  const [mode, setMode] = useState<SyncMode>("all-under-50mb");
   const [resyncPdfs, setResyncPdfs] = useState(false);
   const [plan, setPlan] = useState<SyncPlanResponse | null>(null);
   const [status, setStatus] = useState<"idle" | "checking" | "running" | "paused" | "done">("idle");
@@ -4444,6 +4445,7 @@ function LocalLibrarySyncPanel({
   const [stats, setStats] = useState({ done: 0, total: 0, skipped: 0, failed: 0, blobMb: 0 });
   const [errors, setErrors] = useState<string[]>([]);
   const stopRef = useRef(false);
+  const autoStartedRef = useRef(false);
 
   async function checkSource(targetMode: SyncMode = mode) {
     setStatus("checking");
@@ -4458,7 +4460,7 @@ function LocalLibrarySyncPanel({
       const alreadySet = new Set(existingIds);
       const pending = data.items.filter((it) => !alreadySet.has(it.id)).length;
       setProgress(
-        `Đã kết nối! Sẵn sàng đồng bộ ${pending}/${data.totalCount} cuốn (${data.epubCount} EPUB + ${data.pdfCount} PDF · ước tính ~${data.estimatedBlobMb} MB Blob${data.skippedHeavyCount ? ` · tạm giữ lại ${data.skippedHeavyCount} PDF scan nặng ${data.skippedHeavyMb} MB để không vượt hạn mức 1 GB` : ""}).`
+        `Đã kết nối! Sẵn sàng đồng bộ ${pending}/${data.totalCount} cuốn (${data.epubCount} EPUB + ${data.pdfCount} PDF · ước tính ~${data.estimatedBlobMb} MB R2${data.skippedHeavyCount ? ` · tạm giữ lại ${data.skippedHeavyCount} PDF scan nặng ${data.skippedHeavyMb} MB` : ""}).`
       );
       setStatus("idle");
       return data;
@@ -4481,8 +4483,9 @@ function LocalLibrarySyncPanel({
     return data.asset.id;
   }
 
-  async function startSync() {
-    const activePlan = plan && plan.mode === mode ? plan : await checkSource(mode);
+  async function startSync(overrideMode?: SyncMode) {
+    const effectiveMode = overrideMode || mode;
+    const activePlan = plan && plan.mode === effectiveMode ? plan : await checkSource(effectiveMode);
     if (!activePlan) return;
     stopRef.current = false;
     setStatus("running");
@@ -4503,6 +4506,7 @@ function LocalLibrarySyncPanel({
         sortOrder: typeof it.sortOrder === "number" ? it.sortOrder : i + 1,
         category: it.category,
         status: it.status && ["published", "draft", "needs_review", "ready"].includes(it.status) ? it.status : "published",
+        kind: it.kind,
       }));
       const syncRes = await request<{
         storageBackend?: "r2" | "vercel-blob";
@@ -4517,7 +4521,7 @@ function LocalLibrarySyncPanel({
         "/api/admin/content/books/sync-order",
         {
           method: "POST",
-          body: JSON.stringify({ order: orderPayload, archiveOthers: mode === "free-tier", keepIds }),
+          body: JSON.stringify({ order: orderPayload, archiveOthers: effectiveMode === "free-tier", keepIds }),
         }
       );
       if (syncRes.storageBackend === "r2") {
@@ -4553,7 +4557,17 @@ function LocalLibrarySyncPanel({
     }
 
     let cursor = 0;
-    const workerCount = r2Backend ? 5 : 3;
+    const workerCount = r2Backend ? 3 : 2;
+    let heavyPdfLock: Promise<void> = Promise.resolve();
+    const withHeavyPdfLock = <T,>(bytes: number, fn: () => Promise<T>): Promise<T> => {
+      if (bytes <= 20 * 1024 * 1024) return fn();
+      const prev = heavyPdfLock;
+      let release!: () => void;
+      heavyPdfLock = new Promise<void>((r) => {
+        release = r;
+      });
+      return prev.then(fn).finally(() => release());
+    };
     const workers = Array.from({ length: workerCount }, async () => {
       while (!stopRef.current) {
         const idx = cursor++;
@@ -4582,21 +4596,26 @@ function LocalLibrarySyncPanel({
 
           if (item.kind === "pdf") {
             if (!pdfAssetId) {
-              const pdfRes = await fetch(`${base}/api/sync/pdf/${encodeURIComponent(item.id)}`);
-              if (!pdfRes.ok) throw new Error(`Không đọc được PDF (${pdfRes.status})`);
-              const pdfBlob = await pdfRes.blob();
-              if (pdfBlob.size <= 3.5 * 1024 * 1024) {
-                pdfAssetId = await uploadDirectFile(pdfBlob, "pdf", `${item.id}.pdf`);
-              } else {
-                const pdfFile = new File([pdfBlob], `${item.id}.pdf`, { type: "application/pdf" });
-                pdfAssetId = await uploadLargeAsset({
-                  file: pdfFile,
-                  userId,
-                  kind: "pdf",
-                  title: `${item.id}.pdf`,
-                });
-              }
-              blobBytes += pdfBlob.size;
+              const uploaded = await withHeavyPdfLock(item.pdfBytes || 0, async () => {
+                const pdfRes = await fetch(`${base}/api/sync/pdf/${encodeURIComponent(item.id)}`);
+                if (!pdfRes.ok) throw new Error(`Không đọc được PDF (${pdfRes.status})`);
+                const pdfBlob = await pdfRes.blob();
+                let assetId = "";
+                if (pdfBlob.size <= 3.5 * 1024 * 1024) {
+                  assetId = await uploadDirectFile(pdfBlob, "pdf", `${item.id}.pdf`);
+                } else {
+                  const pdfFile = new File([pdfBlob], `${item.id}.pdf`, { type: "application/pdf" });
+                  assetId = await uploadLargeAsset({
+                    file: pdfFile,
+                    userId,
+                    kind: "pdf",
+                    title: `${item.id}.pdf`,
+                  });
+                }
+                return { assetId, size: pdfBlob.size };
+              });
+              pdfAssetId = uploaded.assetId;
+              blobBytes += uploaded.size;
             }
           } else if (r2Backend && existingEpubSet.has(item.id)) {
             // Existing EPUB already has chapters in Neon DB — only patch its R2 coverAssetId without resending MBs of JSON!
@@ -4687,9 +4706,20 @@ function LocalLibrarySyncPanel({
       setProgress(`Đã tạm dừng tại ${doneCount}/${queue.length} cuốn. Bấm "Bắt đầu đồng bộ" lại để tiếp tục phần còn lại.`);
     } else {
       setStatus("done");
-      setProgress(`✨ Hoàn tất đồng bộ ${doneCount}/${queue.length} cuốn mới (đã bỏ qua ${skippedCount} cuốn sẵn có · tổng Blob đợt này: ${(blobBytes / 1048576).toFixed(1)} MB${failCount ? ` · ${failCount} lỗi` : ""}).`);
+      setProgress(`✨ Hoàn tất đồng bộ ${doneCount}/${queue.length} cuốn mới (đã bỏ qua ${skippedCount} cuốn sẵn có · tổng R2 đợt này: ${(blobBytes / 1048576).toFixed(1)} MB${failCount ? ` · ${failCount} lỗi` : ""}).`);
     }
   }
+
+  useEffect(() => {
+    if (autoStartedRef.current || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const auto = params.get("autosync");
+    if (!auto) return;
+    autoStartedRef.current = true;
+    const targetMode: SyncMode = auto === "free" ? "free-tier" : auto === "epub" ? "epubs-only" : "all-under-50mb";
+    setMode(targetMode);
+    void startSync(targetMode);
+  }, []);
 
   return (
     <div
@@ -4714,8 +4744,8 @@ function LocalLibrarySyncPanel({
               setPlan(null);
             }}
           >
+            <option value="all-under-50mb">Toàn bộ kho sách sạch ≤ 185 MB (~5.9 GB · vừa gói R2 Free 10 GB)</option>
             <option value="free-tier">Gói tinh tuyển · ~550 cuốn nổi bật (~534 MB · 5.3% R2 Free)</option>
-            <option value="all-under-50mb">Toàn bộ kho sách sạch ≤ 50 MB (~4.8 GB · vừa gói R2 Free 10 GB)</option>
             <option value="epubs-only">Nhanh · Chỉ sách chữ EPUB + bìa thật (~15 MB R2)</option>
           </select>
           <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, cursor: "pointer" }}>

@@ -52,7 +52,7 @@ async function loadPublicCatalog() {
         CASE
           WHEN c.kind = 'books' THEN COALESCE(
             CASE WHEN (c.data->>'chapterCount') ~ '^[0-9]+$' THEN (c.data->>'chapterCount')::int ELSE NULL END,
-            CASE WHEN c.data ? 'chapters' THEN jsonb_array_length(c.data->'chapters') ELSE 0 END
+            CASE WHEN COALESCE(c.data->>'pdfAssetId', '') <> '' THEN 0 ELSE 12 END
           )
           ELSE 0
         END AS chapter_count,
