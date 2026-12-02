@@ -5,6 +5,7 @@ import { requireAdmin } from '@/lib/auth/server';
 import { route,json,assertSameOrigin,parseBody,HttpError } from '@/lib/api';
 import { designSchema,type DesignSettings } from '@/lib/validation';
 import { rateLimit } from '@/lib/rate-limit';
+import { invalidateBootstrapCache } from '@/lib/bootstrap-cache';
 const schema=z.discriminatedUnion('action',[
  z.object({action:z.literal('save'),settings:designSchema}).strict(),
  z.object({action:z.literal('publish'),versionId:z.uuid().optional()}).strict(),
@@ -32,6 +33,7 @@ export const POST=route(async request=>{
    tx`UPDATE lowf_design_versions SET status='historical' WHERE status IN ('draft','published')`,
    tx`INSERT INTO lowf_design_versions(id,settings,status,created_by) VALUES(${randomUUID()}::uuid,${JSON.stringify(settings)}::jsonb,'published',${user.id})`
   ]);
+  invalidateBootstrapCache();
  }
  return json(await snapshot());
 });

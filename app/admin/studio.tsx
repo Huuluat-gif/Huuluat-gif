@@ -83,6 +83,7 @@ type RecordItem = {
   saleEnabled?: boolean;
   chapters?: { title: string; paragraphs: string[] }[];
   chapterCount?: number;
+  pdfBytes?: number;
   language?: string;
   sourceUrl?: string;
   licenseLabel?: string;
@@ -880,7 +881,8 @@ export default function AdminStudio({environment='production'}:{environment?:'pr
     [designDirty, setDesignDirty] = useState(false),
     [designBusy, setDesignBusy] = useState(false),
     [previewMobile, setPreviewMobile] = useState(false),
-    [showHistory, setShowHistory] = useState(false);
+    [showHistory, setShowHistory] = useState(false),
+    [featuredQuery, setFeaturedQuery] = useState("");
   const [commerceEnabled,setCommerceEnabled]=useState(false),[commerceChecked,setCommerceChecked]=useState(false);
   const initialNavigation=useRef(false);
   const [adminReturnPath,setAdminReturnPath]=useState('/admin');
@@ -1182,8 +1184,8 @@ export default function AdminStudio({environment='production'}:{environment?:'pr
   }
   function archive(kind: Kind, item: RecordItem) {
     setConfirm({
-      title: `Lưu trữ “${titleOf(item)}”?`,
-      body: "Nội dung sẽ được ẩn khỏi website. Tệp gốc và bản ghi vẫn được giữ để bạn có thể chỉnh sửa hoặc xuất bản lại.",
+      title: `Xóa khỏi trang “${titleOf(item)}”?`,
+      body: "Sách sẽ bị gỡ ngay khỏi website đối với độc giả và chuyển sang mục Lưu trữ để bạn có thể khôi phục bất kỳ lúc nào.",
       action: async () => {
         await request(
           `/api/admin/content/${kind}/${encodeURIComponent(item.id)}`,
@@ -1201,9 +1203,26 @@ export default function AdminStudio({environment='production'}:{environment?:'pr
               : x,
           ),
         }));
-        inform("Đã chuyển nội dung vào lưu trữ.");
+        inform("Đã xóa sách khỏi trang (đã lưu vào mục Lưu trữ).");
       },
     });
+  }
+  async function restoreItem(kind: Kind, item: RecordItem) {
+    try {
+      await request(
+        `/api/admin/content/${kind}/${encodeURIComponent(item.id)}`,
+        { method: "PATCH", body: JSON.stringify({ status: "published" }) },
+      );
+      setContent((prev) => ({
+        ...prev,
+        [kind]: prev[kind].map((x) =>
+          x.id === item.id ? { ...x, status: "published" } : x,
+        ),
+      }));
+      inform(`Đã khôi phục “${titleOf(item)}” trở lại trang.`);
+    } catch (e) {
+      inform((e as Error).message || "Chưa khôi phục được nội dung.");
+    }
   }
   async function saveDesign(action: "save" | "publish", versionId?: string) {
     setDesignBusy(true);
@@ -1902,6 +1921,7 @@ export default function AdminStudio({environment='production'}:{environment?:'pr
                     )}
                     onEdit={(item) => openEditor(tab, item)}
                     onArchive={(item) => archive(tab, item)}
+                    onRestore={(item) => void restoreItem(tab, item)}
                     onAdd={() => openEditor(tab)}
                   />
                 </>
@@ -2953,15 +2973,110 @@ export default function AdminStudio({environment='production'}:{environment?:'pr
                       </section>
                       <section className={styles.controlPanel}>
                         <h2>
-                          <BookOpen size={18} /> Sách nổi bật
+                          <BookOpen size={18} /> 3 cuốn sách 3D trên Banner &amp; Sách nổi bật
                         </h2>
                         <p className={styles.controlHint}>
-                          Chọn các cuốn sách xuất hiện trên trang chủ. Bỏ chọn
-                          tất cả để dùng thứ tự thư viện.
+                          3 vị trí đầu tiên hiển thị trực tiếp làm 3 cuốn sách 3D nổi bật trên Banner đầu trang (#1 Giữa lớn nhất, #2 Bên trái, #3 Bên phải).
                         </p>
+                        {design.featuredBookIds.length > 0 && (
+                          <div style={{ display: "grid", gap: 6, marginBottom: 12 }}>
+                            {design.featuredBookIds.map((fid, idx) => {
+                              const bk = content.books.find((x) => x.id === fid);
+                              if (!bk) return null;
+                              const badge =
+                                idx === 0
+                                  ? "#1 Giữa (Chính)"
+                                  : idx === 1
+                                    ? "#2 Bên trái"
+                                    : idx === 2
+                                      ? "#3 Bên phải"
+                                      : `#${idx + 1}`;
+                              return (
+                                <div
+                                  key={fid}
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: 8,
+                                    padding: "6px 8px",
+                                    borderRadius: 10,
+                                    border: "1px solid rgba(0,0,0,.1)",
+                                    background: idx < 3 ? "rgba(44,101,70,.06)" : "#fff",
+                                  }}
+                                >
+                                  <span style={{ fontSize: 11, fontWeight: 700, minWidth: 92 }}>
+                                    {badge}
+                                  </span>
+                                  <span style={{ flex: 1, fontSize: 12.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                    {titleOf(bk)}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    className={styles.iconButton}
+                                    disabled={idx === 0}
+                                    aria-label="Đưa lên"
+                                    onClick={() => {
+                                      const next = [...design.featuredBookIds];
+                                      [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                                      changeDesign({ ...design, featuredBookIds: next });
+                                    }}
+                                  >
+                                    <ArrowUp size={14} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className={styles.iconButton}
+                                    disabled={idx === design.featuredBookIds.length - 1}
+                                    aria-label="Đưa xuống"
+                                    onClick={() => {
+                                      const next = [...design.featuredBookIds];
+                                      [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
+                                      changeDesign({ ...design, featuredBookIds: next });
+                                    }}
+                                  >
+                                    <ArrowDown size={14} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className={styles.iconButton}
+                                    aria-label={`Bỏ ${titleOf(bk)}`}
+                                    onClick={() =>
+                                      changeDesign({
+                                        ...design,
+                                        featuredBookIds: design.featuredBookIds.filter((id) => id !== fid),
+                                      })
+                                    }
+                                  >
+                                    <X size={14} />
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                        <input
+                          type="search"
+                          value={featuredQuery}
+                          onChange={(e) => setFeaturedQuery(e.target.value)}
+                          placeholder="Tìm nhanh tên sách hoặc tác giả để đưa lên Banner 3D…"
+                          style={{
+                            width: "100%",
+                            padding: "8px 10px",
+                            borderRadius: 10,
+                            border: "1px solid rgba(0,0,0,.14)",
+                            fontSize: 13,
+                            marginBottom: 8,
+                          }}
+                        />
                         <div className={styles.featuredList}>
                           {content.books
-                            .filter((b) => b.status === "published")
+                            .filter((b) => {
+                              if (b.status !== "published") return false;
+                              const q = featuredQuery.trim().toLocaleLowerCase("vi");
+                              if (!q) return true;
+                              return `${titleOf(b)} ${b.author || ""}`.toLocaleLowerCase("vi").includes(q);
+                            })
+                            .slice(0, 40)
                             .map((b) => (
                               <label key={b.id}>
                                 <input
@@ -2973,7 +3088,7 @@ export default function AdminStudio({environment='production'}:{environment?:'pr
                                     changeDesign({
                                       ...design,
                                       featuredBookIds: e.target.checked
-                                        ? [...design.featuredBookIds, b.id]
+                                        ? [...design.featuredBookIds, b.id].slice(0, 12)
                                         : design.featuredBookIds.filter(
                                             (id) => id !== b.id,
                                           ),
@@ -3872,12 +3987,14 @@ function ContentList({
   items,
   onEdit,
   onArchive,
+  onRestore,
   onAdd,
 }: {
   kind: Kind;
   items: RecordItem[];
   onEdit: (item: RecordItem) => void;
   onArchive: (item: RecordItem) => void;
+  onRestore?: (item: RecordItem) => void;
   onAdd: () => void;
 }) {
   const Icon = labels[kind].icon;
@@ -3981,7 +4098,7 @@ function ContentList({
               </small>
               <em>
                 {kind === "books"
-                  ? item.format
+                  ? `${item.format || "Ebook"}${item.pdfBytes && item.pdfBytes > 0 ? ` · PDF ${(item.pdfBytes / 1048576).toFixed(1)} MB${item.pdfBytes > 10 * 1024 * 1024 ? " (Nặng)" : ""}` : item.chapterCount ? ` · EPUB ${item.chapterCount} chương` : ""}`
                   : item.license || "Chưa thêm giấy phép"}
               </em>
             </span>
@@ -4002,17 +4119,30 @@ function ContentList({
               className={styles.iconButton}
               onClick={() => onEdit(item)}
               aria-label={`Chỉnh sửa ${titleOf(item)}`}
+              title="Chỉnh sửa"
             >
               <Pencil size={17} />
             </button>
-            <button
-              className={styles.iconButton}
-              onClick={() => onArchive(item)}
-              disabled={item.status === "archived"}
-              aria-label={`Lưu trữ ${titleOf(item)}`}
-            >
-              <Trash2 size={17} />
-            </button>
+            {item.status === "archived" && onRestore ? (
+              <button
+                className={styles.iconButton}
+                onClick={() => onRestore(item)}
+                aria-label={`Khôi phục ${titleOf(item)}`}
+                title="Khôi phục trở lại trang"
+              >
+                <RefreshCw size={16} />
+              </button>
+            ) : (
+              <button
+                className={styles.iconButton}
+                onClick={() => onArchive(item)}
+                disabled={item.status === "archived"}
+                aria-label={`Xóa khỏi trang ${titleOf(item)}`}
+                title="Xóa khỏi trang (chuyển vào Lưu trữ)"
+              >
+                <Trash2 size={17} />
+              </button>
+            )}
           </div>
         </article>
       ))}

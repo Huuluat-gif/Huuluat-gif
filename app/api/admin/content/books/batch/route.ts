@@ -5,6 +5,7 @@ import { requireAdmin } from '@/lib/auth/server';
 import { route, json, assertSameOrigin, parseBody, HttpError } from '@/lib/api';
 import { normalizeItem, validateAssets, adminItem } from '@/lib/content';
 import { rateLimit } from '@/lib/rate-limit';
+import { invalidateBootstrapCache } from '@/lib/bootstrap-cache';
 
 export const dynamic = 'force-dynamic';
 const batchSchema = z.object({
@@ -113,5 +114,6 @@ export const POST = route(async (request: Request) => {
     }
   }
 
+  if (saved.length) invalidateBootstrapCache();
   return json({ saved, failed }, saved.length ? 200 : 400);
 });

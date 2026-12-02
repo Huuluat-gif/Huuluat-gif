@@ -5,6 +5,7 @@ import { route,json,assertSameOrigin,parseBody,HttpError } from '@/lib/api';
 import { contentKindSchema,idSchema } from '@/lib/validation';
 import { normalizeItem,validateAssets,adminItem } from '@/lib/content';
 import { rateLimit } from '@/lib/rate-limit';
+import { invalidateBootstrapCache } from '@/lib/bootstrap-cache';
 type Context={params:Promise<{kind:string;id:string}>};
 export const PATCH=route(async(request,ctx:Context)=>{
  assertSameOrigin(request);const user=await requireAdmin();await rateLimit(`admin:${user.id}`,90,60);
@@ -16,6 +17,7 @@ export const PATCH=route(async(request,ctx:Context)=>{
  const item=normalizeItem(kind,{...rows[0].data,status:rows[0].status,...body,id});
  await validateAssets(kind,item,user.id);
  await sql`UPDATE lowf_content SET data=${JSON.stringify(item)}::jsonb,status=${String(item.status)},updated_at=now() WHERE kind=${kind} AND id=${id}`;
+ invalidateBootstrapCache();
  return json({item:adminItem(item)});
 });
 export const DELETE=route(async(request,ctx:Context)=>{
@@ -23,5 +25,6 @@ export const DELETE=route(async(request,ctx:Context)=>{
  const p=await ctx.params,kind=contentKindSchema.parse(p.kind),id=idSchema.parse(p.id),sql=getSQL();
  const rows=await sql`UPDATE lowf_content SET status='archived',data=jsonb_set(data,'{status}','"archived"') || CASE WHEN kind='plans' THEN '{"enabled":false}'::jsonb ELSE '{}'::jsonb END,updated_at=now() WHERE kind=${kind} AND id=${id} RETURNING id,data,status`;
  if(!rows.length)throw new HttpError(404,'Không tìm thấy nội dung.');
+ invalidateBootstrapCache();
  return json({item:adminItem({...rows[0].data,id,status:'archived'})});
 });
