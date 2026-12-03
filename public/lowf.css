@@ -2170,14 +2170,202 @@ body.is-tab-hidden .petals-layer span,body.is-tab-hidden .bg-3d-stage span,body.
   background:linear-gradient(105deg,rgba(14,22,18,.84) 0%,rgba(14,22,18,.58) 54%,rgba(14,22,18,.28) 100%);
 }
 .hero.has-hero-image .hero-copy{position:relative;z-index:3}
-.hero.has-hero-image .hero-art{position:relative;z-index:2;filter:drop-shadow(0 16px 28px rgba(0,0,0,.28))}
+.hero.has-hero-image .hero-art{position:absolute;right:148px;top:24px;bottom:18px;width:30%;z-index:2;filter:drop-shadow(0 16px 28px rgba(0,0,0,.32))}
 .hero.has-hero-image .hero-landmark-3d{z-index:3;filter:drop-shadow(0 12px 24px rgba(0,0,0,.28))}
+@media(min-width:1051px) and (max-width:1520px){
+  .hero:has(.hero-landmark-3d) .hero-copy{width:50%;max-width:410px}
+  .hero:has(.hero-landmark-3d) .hero-art{right:142px;width:30%;top:22px;bottom:16px}
+  .hero:has(.hero-landmark-3d) .hero-art .hero-book-3d{width:76px;height:110px}
+  .hero:has(.hero-landmark-3d) .hero-art .hero-book-3d.one{left:0;top:36px}
+  .hero:has(.hero-landmark-3d) .hero-art .hero-book-3d.two{left:98px;top:40px}
+  .hero:has(.hero-landmark-3d) .hero-art .hero-book-3d.three{left:46px;top:52px;width:88px;height:126px}
+  .hero:has(.hero-landmark-3d) .hero-art .orbit{width:170px;height:170px;left:12px;top:16px}
+  .hero-landmark-3d{width:168px;height:218px;right:4px;bottom:-4px}
+}
 [data-theme=dark] .season-stage-widget{
-  background:linear-gradient(160deg,rgba(22,36,28,.92) 0%,rgba(14,23,18,.94) 100%)!important;
-  border-color:rgba(255,255,255,.1)!important;
+  background:linear-gradient(160deg,rgba(25,26,23,.92) 0%,rgba(16,17,15,.95) 100%)!important;
+  border-color:rgba(214,190,152,.16)!important;
 }
 .decor-custom-bg-card{padding:11px 12px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}
 .decor-wp-custom-preview{position:relative;margin-top:7px;height:78px;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
 .decor-wp-custom-preview img{width:100%;height:100%;object-fit:cover;display:block}
 .decor-wp-custom-preview span{position:absolute;left:8px;bottom:6px;padding:3px 8px;border-radius:999px;background:rgba(16,24,20,.76);color:#fff;font-size:9.5px;font-weight:600;backdrop-filter:blur(6px)}
+
+/* ==========================================================================
+   26. Prestigious Archival Editorial Theme (Fine Publishing House Aesthetic)
+       Replaces generic AI/SaaS neon & bubbly chrome with Cormorant Garamond
+       display typography, refined Plus Jakarta Sans UI, warm ivory parchment,
+       deep espresso charcoal, and burnished antique brass accents.
+   ========================================================================== */
+:root{
+  --bg:#f5f1ea;
+  --surface:#fbf9f5;
+  --sidebar:#efeae1;
+  --ink:#1c1917;
+  --muted:#6b635b;
+  --line:#e2dbd0;
+  --green:#1f4435;
+  --green-dark:#163126;
+  --mint:#eae4d8;
+  --soft:#f0ebe2;
+  --orange:#a67c46;
+  --brass:#a67c46;
+  --font-display:'Cormorant Garamond','Newsreader',Georgia,serif;
+  --font-ui:'Plus Jakarta Sans','Be Vietnam Pro',system-ui,sans-serif;
+  font:13.5px var(--font-ui);
+}
+[data-theme=dark]{
+  --bg:#111210;
+  --surface:#181916;
+  --sidebar:#131411;
+  --ink:#ede8df;
+  --muted:#a1998c;
+  --line:rgba(214,190,152,.15);
+  --green:#c8a36a;
+  --green-dark:#b38d53;
+  --mint:rgba(200,163,106,.13);
+  --soft:rgba(237,232,223,.055);
+  --orange:#c8a36a;
+  --brass:#c8a36a;
+}
+
+/* Editorial Typography Hierarchy */
+body{font-family:var(--font-ui);letter-spacing:-.005em}
+h1,h2,.brand b,.sticky-brand b,.hero h2,.page-intro h1,.section-heading h2,.widget-heading h2,.bento h3,.auth-title,.studio-hero h2{
+  font-family:var(--font-display)!important;
+  font-weight:600!important;
+  letter-spacing:-.018em!important;
+}
+.brand b{font-size:34px!important;letter-spacing:-.03em!important}
+.brand small{letter-spacing:.22em!important;font-weight:600;opacity:.75}
+.intro h1,.page-intro h1{font-size:clamp(30px,3.2vw,40px)!important;line-height:1.14!important}
+.hero h2{font-size:clamp(32px,3.4vw,46px)!important;line-height:1.12!important;font-weight:600!important}
+.hero h2 em{font-style:italic;color:var(--brass)!important;font-weight:500}
+.section-heading h2{font-size:25px!important;line-height:1.2}
+.widget-heading h2{font-size:21px!important;line-height:1.2}
+.eyebrow,.nav-label{
+  font-family:var(--font-ui)!important;
+  letter-spacing:.15em!important;
+  font-weight:600!important;
+  color:var(--brass)!important;
+}
+
+/* Dignified Chrome: Remove Flashy AI Neon Pills & Glows */
+.pulse-dot{display:none!important}
+.season-ribbon{
+  background:color-mix(in srgb,var(--surface) 88%,transparent)!important;
+  border:1px solid var(--line)!important;
+  border-radius:12px!important;
+  box-shadow:none!important;
+  padding:9px 14px!important;
+}
+.season-pill{
+  background:transparent!important;
+  border:1px solid color-mix(in srgb,var(--brass) 45%,var(--line))!important;
+  color:var(--brass)!important;
+  font-weight:600!important;
+  letter-spacing:.1em!important;
+  padding:4px 10px!important;
+  border-radius:6px!important;
+}
+.hero-eyebrow-pill{
+  background:color-mix(in srgb,var(--surface) 78%,transparent)!important;
+  border:1px solid color-mix(in srgb,var(--brass) 35%,var(--line))!important;
+  color:var(--brass)!important;
+  border-radius:6px!important;
+  padding:4px 10px!important;
+  backdrop-filter:blur(8px);
+}
+.hero-chips span{
+  background:color-mix(in srgb,var(--surface) 72%,transparent)!important;
+  border:1px solid var(--line)!important;
+  border-radius:8px!important;
+  backdrop-filter:blur(8px);
+}
+
+/* Refined Luxury Primary CTA (replaces flashy AI neon shimmer) */
+.uiverse-cta{
+  border-radius:10px!important;
+  padding:0!important;
+  background:var(--green)!important;
+  color:#faf7f0!important;
+  border:1px solid color-mix(in srgb,var(--brass) 45%,var(--green))!important;
+  box-shadow:0 8px 22px -10px rgba(18,22,18,.42)!important;
+  transition:transform .2s ease,background-color .2s ease,box-shadow .2s ease!important;
+}
+[data-theme=dark] .uiverse-cta{
+  background:#c8a36a!important;
+  color:#141310!important;
+  border-color:#dfc08e!important;
+}
+.uiverse-cta .cta-glow{display:none!important}
+.uiverse-cta .cta-inner{
+  background:transparent!important;
+  color:inherit!important;
+  padding:11px 20px!important;
+  font-weight:600!important;
+  letter-spacing:.02em;
+}
+.uiverse-cta:hover{transform:translateY(-2px);box-shadow:0 12px 26px -10px rgba(18,22,18,.52)!important}
+.hero-decor-btn{
+  border-radius:10px!important;
+  background:color-mix(in srgb,var(--surface) 82%,transparent)!important;
+  border:1px solid var(--line)!important;
+  color:var(--ink)!important;
+  backdrop-filter:blur(8px);
+}
+
+/* Architectural Sidebar, Cards & Buttons */
+.sidebar{border-right:1px solid var(--line)!important}
+.nav-item{border-radius:9px!important;font-weight:500}
+.nav-item.active{
+  background:color-mix(in srgb,var(--brass) 14%,transparent)!important;
+  color:var(--ink)!important;
+  border:1px solid color-mix(in srgb,var(--brass) 34%,transparent)!important;
+  box-shadow:inset 3px 0 0 var(--brass)!important;
+  font-weight:600!important;
+}
+.nav-item em{
+  background:color-mix(in srgb,var(--brass) 15%,transparent)!important;
+  color:var(--brass)!important;
+  border-radius:4px!important;
+  font-weight:600;
+}
+.stat,.widget,.continue,.book-card,.hero,.profile-card,.bento-card{
+  border-radius:14px!important;
+  border-color:var(--line)!important;
+}
+.hero{
+  box-shadow:0 20px 48px -24px rgba(15,14,12,.38)!important;
+}
+.button-primary{
+  background:var(--green)!important;
+  color:#faf7f0!important;
+  border-radius:10px!important;
+  font-weight:600!important;
+}
+[data-theme=dark] .button-primary{
+  background:#c8a36a!important;
+  color:#141310!important;
+}
+.filter.active{
+  background:var(--green)!important;
+  color:#faf7f0!important;
+  border-color:var(--green)!important;
+}
+[data-theme=dark] .filter.active{
+  background:#c8a36a!important;
+  color:#141310!important;
+  border-color:#c8a36a!important;
+}
+.book-card h3{
+  font-family:var(--font-display)!important;
+  font-size:16px!important;
+  font-weight:600!important;
+  line-height:1.28!important;
+}
+@media(max-width:767px){
+  .book-card h3{font-size:14.5px!important}
+  .hero.has-hero-image .hero-art{position:relative!important;right:auto!important;top:auto!important;bottom:auto!important;width:100%!important}
+}
 .cover-tpl-thumb img{width:100%;height:100%;object-fit:cover;display:block}
