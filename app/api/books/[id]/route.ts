@@ -32,42 +32,47 @@ export const GET = route(async (request, context: { params: Promise<{ id: string
   if (isSlim) {
     const rows = await sql`
       SELECT
-        kind,
-        id,
-        status,
+        c.kind,
+        c.id,
+        c.status,
         jsonb_strip_nulls(jsonb_build_object(
-          'title', data->'title',
-          'author', data->'author',
-          'category', data->'category',
-          'format', data->'format',
-          'price', data->'price',
-          'saleEnabled', data->'saleEnabled',
-          'description', data->'description',
-          'cover', data->'cover',
-          'coverAssetId', data->'coverAssetId',
-          'pdfAssetId', data->'pdfAssetId',
-          'access', data->'access',
-          'language', data->'language',
-          'sourceUrl', data->'sourceUrl',
-          'licenseLabel', data->'licenseLabel',
-          'sortOrder', data->'sortOrder',
-          'pageCount', data->'pageCount',
-          'fileBytes', data->'fileBytes'
+          'title', c.data->'title',
+          'author', c.data->'author',
+          'category', c.data->'category',
+          'format', c.data->'format',
+          'price', c.data->'price',
+          'saleEnabled', c.data->'saleEnabled',
+          'description', c.data->'description',
+          'cover', c.data->'cover',
+          'coverAssetId', c.data->'coverAssetId',
+          'pdfAssetId', c.data->'pdfAssetId',
+          'access', c.data->'access',
+          'language', c.data->'language',
+          'sourceUrl', c.data->'sourceUrl',
+          'licenseLabel', c.data->'licenseLabel',
+          'sortOrder', c.data->'sortOrder',
+          'pageCount', c.data->'pageCount',
+          'fileBytes', c.data->'fileBytes'
         )) AS data,
-        CASE WHEN data ? 'chapters' THEN jsonb_array_length(data->'chapters') ELSE 0 END AS chapter_count,
+        CASE WHEN c.data ? 'chapters' THEN jsonb_array_length(c.data->'chapters') ELSE 0 END AS chapter_count,
         CASE
-          WHEN data ? 'chapters' THEN (
+          WHEN c.data ? 'chapters' THEN (
             SELECT COALESCE(jsonb_agg(ch->>'title'), '[]'::jsonb)
-            FROM jsonb_array_elements(data->'chapters') AS ch
+            FROM jsonb_array_elements(c.data->'chapters') AS ch
           )
           ELSE '[]'::jsonb
         END AS chapter_titles,
         CASE
-          WHEN data ? 'chapters' THEN COALESCE(data->'chapters'->${requestedCh}::int, data->'chapters'->0)
+          WHEN c.data ? 'chapters' THEN COALESCE(c.data->'chapters'->${requestedCh}::int, c.data->'chapters'->0)
           ELSE NULL
-        END AS single_chapter
-      FROM lowf_content
-      WHERE kind = 'books' AND id = ${id} AND status = 'published'
+        END AS single_chapter,
+        a.pathname AS pdf_pathname
+      FROM lowf_content c
+      LEFT JOIN lowf_assets a
+        ON c.data->>'pdfAssetId' IS NOT NULL
+        AND c.data->>'pdfAssetId' ~ '^[0-9a-fA-F-]{36}$'
+        AND a.id = (c.data->>'pdfAssetId')::uuid
+      WHERE c.kind = 'books' AND c.id = ${id} AND c.status = 'published'
       LIMIT 1
     `;
     const row = rows[0];
@@ -107,17 +112,11 @@ export const GET = route(async (request, context: { params: Promise<{ id: string
     }
 
     let hasDirectR2Pdf = false;
-    const pdfAssetId = typeof data.pdfAssetId === 'string' ? data.pdfAssetId : '';
-    if (pdfAssetId && entitled) {
+    const pdfPathname = typeof row.pdf_pathname === 'string' ? row.pdf_pathname : '';
+    if (pdfPathname && entitled && isR2Path(pdfPathname)) {
       try {
-        const assetRows = await sql`
-          SELECT pathname FROM lowf_assets WHERE id = ${pdfAssetId}::uuid LIMIT 1
-        `;
-        const pathname = String(assetRows[0]?.pathname || '');
-        if (pathname && isR2Path(pathname)) {
-          book.signedPdfUrl = await storageSignedGetUrl(pathname, 900);
-          hasDirectR2Pdf = true;
-        }
+        book.signedPdfUrl = await storageSignedGetUrl(pdfPathname, 900);
+        hasDirectR2Pdf = true;
       } catch {
         // Non-fatal fallback: client falls back to /api/assets/<pdfAssetId>
       }

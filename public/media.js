@@ -408,9 +408,12 @@
   function releaseCache(cache) {
     if (cache && cache.task) { try { const pending = cache.task.destroy(); if (pending && pending.catch) pending.catch(() => {}); } catch (_) {} }
   }
-  function cancelPDF() {
+  function cancelRender() {
     renderEpoch++;
     if (renderTask) { try { renderTask.cancel(); } catch (_) {} renderTask = null; }
+  }
+  function cancelPDF() {
+    cancelRender();
     releaseCache(pdfCache); pdfCache = null;
   }
   function enhanceScanCanvas(canvas, context, trimMargins = true) {
@@ -564,6 +567,19 @@
     remoteSources.set(key,{name:title,url:directUrl || ('/api/assets/'+encodeURIComponent(id)),fallbackUrl:'/api/assets/'+encodeURIComponent(id)});
     return renderPDF(key,canvas,page,textLayer,options);
   }
+  function preloadRemotePDF(id, title, directUrl = '', page = 1) {
+    if (!id) return;
+    const key = 'remote:' + id;
+    const safeUrl = typeof directUrl === 'string' && directUrl.startsWith('https://') ? directUrl : '';
+    remoteSources.set(key, { name: title || 'PDF', url: safeUrl || ('/api/assets/' + encodeURIComponent(id)), fallbackUrl: '/api/assets/' + encodeURIComponent(id) });
+    if (pdfCache && pdfCache.id === key) return;
+    if (renderTask) return; // Don't disrupt an active reader render
+    loadPdfCache(key, 0).then(cache => cache.promise).then(doc => {
+      if (!doc || !pdfCache || pdfCache.id !== key) return;
+      const pNum = Math.min(doc.numPages, Math.max(1, Math.floor(Number(page) || 1)));
+      doc.getPage(pNum).then(pg => pg.getOperatorList().catch(() => {})).catch(() => {});
+    }).catch(() => {});
+  }
   function preloadPDFJS() {
     loadPDFJS().catch(() => {});
   }
@@ -682,7 +698,7 @@
         disableAutoFetch: true,
         disableStream: true,
         disableRange: false,
-        rangeChunkSize: 131072
+        rangeChunkSize: 262144
       });
       return cache.task.promise;
     })();
@@ -807,7 +823,7 @@
   }
   window.addEventListener('pagehide', () => { pause(); cancelPDF(); });
   window.BookMedia = Object.freeze({
-    play, pause, chime, setVolume, savePDF, listPDFs, getPDF, deletePDF, renderPDF, renderRemotePDF, cancelPDF, exportPDF, parseEbookFile, cleanParagraphs, preloadPDFJS,
+    play, pause, chime, setVolume, savePDF, listPDFs, getPDF, deletePDF, renderPDF, renderRemotePDF, preloadRemotePDF, cancelRender, cancelPDF, exportPDF, parseEbookFile, cleanParagraphs, preloadPDFJS,
     get playing() { return isPlaying; }, get mode() { return currentMode; },
     get volume() { return volume; }, maxPDFBytes: MAX_PDF_BYTES
   });

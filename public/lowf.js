@@ -1730,6 +1730,22 @@ function mergeSlimBook(existing,raw){
  delete merged.chapter;delete merged.chapterTitles;delete merged.chapterIndex;
  return merged;
 }
+const BOOK_CACHE_NAME='lowf-books-v1';
+async function readBookDiskCache(url){
+ if(!('caches' in window))return null;
+ try{
+  const c=await caches.open(BOOK_CACHE_NAME);
+  const hit=await c.match(url);
+  if(!hit)return null;
+  const cachedAt=Number(hit.headers.get('x-lowf-cached-at')||0);
+  if(cachedAt&&Date.now()-cachedAt>86400000*7)return null;
+  return await hit.json();
+ }catch{return null}
+}
+function writeBookDiskCache(url,payload){
+ if(!('caches' in window)||!payload?.book||payload.book.access==='member'||payload.book.signedPdfUrl)return;
+ caches.open(BOOK_CACHE_NAME).then(c=>c.put(url,new Response(JSON.stringify(payload),{headers:{'Content-Type':'application/json','x-lowf-cached-at':String(Date.now())}}))).catch(()=>{});
+}
 function fetchBookDetail(id,{slim=false,ch=0}={}){
  const hit=bookDetailCache.get(id);
  if(hit&&hit.exp>Date.now()){
@@ -1739,17 +1755,32 @@ function fetchBookDetail(id,{slim=false,ch=0}={}){
  const key=slim?`${id}:ch:${ch}`:id;
  if(bookPrefetchMap.has(key))return bookPrefetchMap.get(key);
  const qs=slim?`?slim=1&ch=${Math.max(0,Number(ch)||0)}`:'';
- const p=api('/api/books/'+encodeURIComponent(id)+qs).then(res=>{
+ const reqUrl='/api/books/'+encodeURIComponent(id)+qs;
+ const p=(async()=>{
+  // Instant <15ms local Cache API hit for public EPUB chapters even after full page reload
+  const localBook=book(id);
+  if(slim&&localBook&&!localBook.pdfAssetId&&localBook.access!=='member'){
+   const disk=await readBookDiskCache(reqUrl);
+   if(disk?.book){
+    const merged=mergeSlimBook(bookDetailCache.get(id)?.book,disk.book);
+    bookDetailCache.set(id,{book:merged,exp:Date.now()+1800000});
+    bookPrefetchMap.delete(key);
+    return {book:merged};
+   }
+  }
+  const res=await api(reqUrl);
   if(res?.book){
+   writeBookDiskCache(reqUrl,res);
    const merged=mergeSlimBook(bookDetailCache.get(id)?.book,res.book);
    if(bookDetailCache.size>=30&&!bookDetailCache.has(id))bookDetailCache.delete(bookDetailCache.keys().next().value);
    const ttl=merged.signedPdfUrl?480000:1800000;
    bookDetailCache.set(id,{book:merged,exp:Date.now()+ttl});
-   res={book:merged};
+   bookPrefetchMap.delete(key);
+   return {book:merged};
   }
   bookPrefetchMap.delete(key);
   return res;
- }).catch(err=>{bookPrefetchMap.delete(key);throw err;});
+ })().catch(err=>{bookPrefetchMap.delete(key);throw err;});
  bookPrefetchMap.set(key,p);
  return p;
 }
@@ -1759,7 +1790,13 @@ async function ensureChapterLoaded(b,chIdx){
  if(existing&&!existing._lazy&&Array.isArray(existing.paragraphs))return;
  const key=`${b.id}:${chIdx}`;
  if(chapterFetchMap.has(key))return chapterFetchMap.get(key);
- const p=api(`/api/books/${encodeURIComponent(b.id)}?slim=1&ch=${chIdx}`).then(res=>{
+ const reqUrl=`/api/books/${encodeURIComponent(b.id)}?slim=1&ch=${chIdx}`;
+ const p=(async()=>{
+  let res=b.access!=='member'?await readBookDiskCache(reqUrl):null;
+  if(!res?.book?.chapter){
+   res=await api(reqUrl);
+   if(res?.book?.chapter)writeBookDiskCache(reqUrl,res);
+  }
   if(res?.book?.chapter){
    b.chapters[chIdx]={...res.book.chapter,_lazy:false};
    const hit=bookDetailCache.get(b.id);
@@ -1768,31 +1805,55 @@ async function ensureChapterLoaded(b,chIdx){
    b.chapters=res.book.chapters;
   }
   chapterFetchMap.delete(key);
- }).catch(err=>{chapterFetchMap.delete(key);throw err;});
+ })().catch(err=>{chapterFetchMap.delete(key);throw err;});
  chapterFetchMap.set(key,p);
  return p;
 }
-function prefetchBook(id){
+function prefetchBook(id,{warmPdf=false}={}){
  if(!id)return;
  const b=book(id);
  if(!b||b.access==='member')return;
  if(b.pdfAssetId){
   window.BookMedia?.preloadPDFJS?.();
-  if(!bookDetailCache.get(id)||bookDetailCache.get(id).exp<=Date.now())fetchBookDetail(id).catch(()=>{});
+  fetchBookDetail(id,{slim:true}).then(res=>{
+   const bk=res?.book;
+   if(warmPdf&&bk?.pdfAssetId&&!state.reader){
+    const pg=loadPdfPage('remote:'+bk.pdfAssetId);
+    window.BookMedia?.preloadRemotePDF?.(bk.pdfAssetId,bk.title,bk.signedPdfUrl||'',pg);
+   }
+  }).catch(()=>{});
  }else{
   const savedCh=Math.max(0,Number(state.data.progress[id]?.chapter)||0);
   fetchBookDetail(id,{slim:true,ch:savedCh}).catch(()=>{});
  }
 }
-document.addEventListener('pointerenter',e=>{const t=e.target?.closest?.('[data-action="read"][data-id],.book-card [data-action="read"]');if(t?.dataset?.id)prefetchBook(t.dataset.id)},true);
-document.addEventListener('touchstart',e=>{const t=e.target?.closest?.('[data-action="read"][data-id],.book-card [data-action="read"]');if(t?.dataset?.id)prefetchBook(t.dataset.id)},{capture:true,passive:true});
-if(typeof requestIdleCallback==='function')requestIdleCallback(()=>window.BookMedia?.preloadPDFJS?.(),{timeout:3500});
-else setTimeout(()=>window.BookMedia?.preloadPDFJS?.(),2500);
+let hoverPrefetchTimer=0;
+document.addEventListener('pointerenter',e=>{
+ const card=e.target?.closest?.('[data-action="read"][data-id],.book-card');
+ const id=card?.dataset?.id||card?.querySelector?.('[data-action="read"][data-id]')?.dataset?.id;
+ if(!id)return;
+ clearTimeout(hoverPrefetchTimer);
+ hoverPrefetchTimer=setTimeout(()=>prefetchBook(id,{warmPdf:true}),80);
+},true);
+document.addEventListener('touchstart',e=>{
+ const t=e.target?.closest?.('[data-action="read"][data-id],.book-card [data-action="read"]');
+ if(t?.dataset?.id)prefetchBook(t.dataset.id,{warmPdf:true});
+},{capture:true,passive:true});
+function warmContinueBook(){
+ window.BookMedia?.preloadPDFJS?.();
+ const vis=visibleBooks();
+ if(!vis.length)return;
+ const recent=Object.entries(state.data.progress||{}).sort((a,b)=>String(b[1].updated||'').localeCompare(String(a[1].updated||''))).map(([id])=>vis.find(x=>x.id===id)).find(Boolean);
+ const target=recent||vis[0];
+ if(target)prefetchBook(target.id,{warmPdf:true});
+}
+if(typeof requestIdleCallback==='function')requestIdleCallback(warmContinueBook,{timeout:2800});
+else setTimeout(warmContinueBook,1800);
 let openBookSeq=0;
 async function openBook(id){
  let b=book(id);if(!b)return;
  const seq=++openBookSeq;
- BookMedia.cancelPDF();
+ BookMedia.cancelRender?BookMedia.cancelRender():BookMedia.cancelPDF();
  // Open reader shell IMMEDIATELY (0ms perceived latency) with calm loading skeleton instead of freezing the grid!
  $('#readerTitle').textContent=b.title;
  $('#readerSubtitle').textContent=b.author||'Lowf';
@@ -1808,7 +1869,7 @@ async function openBook(id){
  const saved=state.data.progress[id],savedCh=Math.max(0,Number(saved?.chapter)||0);
  if(b.pdfAssetId)window.BookMedia?.preloadPDFJS?.();
  let fresh;
- try{fresh=await fetchBookDetail(id,b.pdfAssetId?{}:{slim:true,ch:savedCh})}catch(e){
+ try{fresh=await fetchBookDetail(id,{slim:true,ch:b.pdfAssetId?0:savedCh})}catch(e){
   if(seq!==openBookSeq)return;
   if($('#reader').open)$('#reader').close();
   if(e.status===401||e.status===403){if(!state.user){auth();return}modal('Mở quyền đọc sách',`<p class="auth-subtitle">${esc(e.message)}</p>${b.saleEnabled&&state.commerce.enabled?`<button class="button button-primary button-block" data-action="cart-add" data-kind="book" data-id="${esc(id)}">Thêm sách vào giỏ · ${money(b.price)}</button>`:''}<button class="button button-soft button-block" data-action="nav" data-view="plans">Xem gói thành viên</button>`);return}
@@ -1947,7 +2008,7 @@ async function renderChapter(turnDir=0){
 }
 async function openLocalPDF(id){
  const file=state.pdfs.find(p=>p.id===id);if(!file)return;
- BookMedia.cancelPDF();
+ BookMedia.cancelRender?BookMedia.cancelRender():BookMedia.cancelPDF();
  const fullRec=await BookMedia.getPDF(id).catch(()=>null);
  if(fullRec?.kind==='ebook'&&Array.isArray(fullRec.chapters)&&fullRec.chapters.length){
   const localBook={id:'local:'+id,title:fullRec.name,author:'Sách Ebook cá nhân · Tự tối ưu Lowf',chapters:fullRec.chapters};
@@ -2018,7 +2079,7 @@ async function renderPDF(turnDir=0){
   icons();
  }finally{if(state.reader===r)state.pdfBusy=false}
 }
-function closeReader(){window.LowfSpeech?.stop();window.dispatchEvent(new Event('lowf:readerclose'));setReaderZen(false);timerOpen=false;stylePopOpen=false;tocOpen=false;renderTimerUI();renderReaderStylePop();renderReaderToc();const prior=state.reader;state.reader=null;state.pdfBusy=false;clearInterval(readerTimer);BookMedia.cancelPDF();$('#pdfSmartBar').hidden=true;$('#reader').close();if(prior?.bookId&&!prior?.localBook)saveUserData(true);heartbeat();renderMain()}
+function closeReader(){window.LowfSpeech?.stop();window.dispatchEvent(new Event('lowf:readerclose'));setReaderZen(false);timerOpen=false;stylePopOpen=false;tocOpen=false;renderTimerUI();renderReaderStylePop();renderReaderToc();const prior=state.reader;state.reader=null;state.pdfBusy=false;clearInterval(readerTimer);BookMedia.cancelRender?BookMedia.cancelRender():BookMedia.cancelPDF();$('#pdfSmartBar').hidden=true;$('#reader').close();if(prior?.bookId&&!prior?.localBook)saveUserData(true);heartbeat();renderMain()}
 async function changePage(delta){
  const r=state.reader;if(!r)return;
  if(r.type!=='chapters'){if(state.pdfBusy)return;const step=r.pageStep||1;const page=Math.max(1,Math.min(r.pages,r.page+delta*step));if(page!==r.page){r.page=page;renderPDF(delta)}return}
