@@ -883,7 +883,7 @@ function mergedSettings(){
  return {
   ...base,
   brand:{...(base.brand||{name:'Lowf',tagline:'BOOK & BEYOND'}),...(local.brand||{})},
-  palette:{...(base.palette||{primary:'#2c6546',background:'#f6f5f0',surface:'#fdfcf9',text:'#1d2b22'}),...(local.palette||{})},
+  palette:{...(base.palette||{primary:'#1b4332',background:'#f4efe6',surface:'#fffdf9',text:'#1e1a16'}),...(local.palette||{})},
   hero:{...baseHero,...localHero},
   sections:Array.isArray(local.sections)?local.sections:base.sections,
   featuredBookIds:Array.isArray(local.featuredBookIds)?local.featuredBookIds:(Array.isArray(base.featuredBookIds)?base.featuredBookIds:[]),
@@ -898,13 +898,14 @@ function applySettings(){
  $$('[data-tagline]').forEach(e=>e.textContent=s.tagline||s.brand?.tagline||'BOOK & BEYOND');
  document.title=brand+' — Book & beyond';
  const root=document.documentElement,isDark=root.dataset.theme==='dark';
+ const legacyLightTokens=new Set(['#2c6546','#376d4c','#f6f5f0','#f7f8f3','#fdfcf9','#ffffff','#1d2b22','#263a30','#1b4332','#f4efe6','#fffdf9','#1e1a16']);
  const accent=s.accentColor||s.palette?.primary;
- if(!isDark&&/^#[\da-f]{6}$/i.test(accent||''))root.style.setProperty('--green',accent);else root.style.removeProperty('--green');
+ if(!isDark&&/^#[\da-f]{6}$/i.test(accent||'')&&!legacyLightTokens.has(accent.toLowerCase()))root.style.setProperty('--green',accent);else root.style.removeProperty('--green');
  const radius=Number(s.radius??s.cornerRadius);
  if(Number.isFinite(radius)&&radius>=8&&radius<=32)root.style.setProperty('--radius',radius+'px');
  for(const [key,token]of Object.entries({background:'--bg',surface:'--surface',text:'--ink'})){
   const value=s.palette?.[key];
-  if(!isDark&&/^#[\da-f]{6}$/i.test(value||''))root.style.setProperty(token,value);else root.style.removeProperty(token);
+  if(!isDark&&/^#[\da-f]{6}$/i.test(value||'')&&!legacyLightTokens.has(value.toLowerCase()))root.style.setProperty(token,value);else root.style.removeProperty(token);
  }
  root.style.setProperty('--season-accent',sea.accent);
  root.style.setProperty('--hero-bg-1',sea.heroBg1);

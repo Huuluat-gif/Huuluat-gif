@@ -2192,24 +2192,28 @@ body.is-tab-hidden .petals-layer span,body.is-tab-hidden .bg-3d-stage span,body.
 .decor-wp-custom-preview span{position:absolute;left:8px;bottom:6px;padding:3px 8px;border-radius:999px;background:rgba(16,24,20,.76);color:#fff;font-size:9.5px;font-weight:600;backdrop-filter:blur(6px)}
 
 /* ==========================================================================
-   26. Prestigious Archival Editorial Theme (Fine Publishing House Aesthetic)
-       Replaces generic AI/SaaS neon & bubbly chrome with Cormorant Garamond
-       display typography, refined Plus Jakarta Sans UI, warm ivory parchment,
-       deep espresso charcoal, and burnished antique brass accents.
+   26. "Folio & Cedar" Fine Bookstore Color System & Editorial Typography
+       Inspired by Daunt Books London, Tsutaya Books & classic clothbound editions:
+       - Light Mode: Warm archival cotton paper (#f4efe6), crisp ivory bookplates
+         (#fffdf9), natural linen sidebar (#ede6d9), letterpress espresso ink
+         (#1e1a16), Daunt bookcloth forest (#1b4332), burnished brass (#9a6b32).
+       - Dark Mode: Midnight oak library (#111210), espresso obsidian cards
+         (#181916), champagne ivory ink (#ede8df), antique brass (#c8a36a).
    ========================================================================== */
 :root{
-  --bg:#f5f1ea;
-  --surface:#fbf9f5;
-  --sidebar:#efeae1;
-  --ink:#1c1917;
-  --muted:#6b635b;
-  --line:#e2dbd0;
-  --green:#1f4435;
-  --green-dark:#163126;
-  --mint:#eae4d8;
-  --soft:#f0ebe2;
-  --orange:#a67c46;
-  --brass:#a67c46;
+  --bg:#f4efe6;
+  --surface:#fffdf9;
+  --sidebar:#ede6d9;
+  --ink:#1e1a16;
+  --muted:#6b5f52;
+  --line:#e2d7c6;
+  --green:#1b4332;
+  --green-dark:#133124;
+  --mint:#e7efe9;
+  --soft:#f2ece1;
+  --orange:#9a6b32;
+  --brass:#9a6b32;
+  --shadow:0 12px 32px -16px rgba(38,28,18,.12);
   --font-display:'Cormorant Garamond','Newsreader',Georgia,serif;
   --font-ui:'Plus Jakarta Sans','Be Vietnam Pro',system-ui,sans-serif;
   font:13.5px var(--font-ui);
@@ -2227,7 +2231,36 @@ body.is-tab-hidden .petals-layer span,body.is-tab-hidden .bg-3d-stage span,body.
   --soft:rgba(237,232,223,.055);
   --orange:#c8a36a;
   --brass:#c8a36a;
+  --shadow:0 18px 42px -18px rgba(0,0,0,.5);
 }
+
+/* Light Mode Custom Wallpaper Harmony: warm archival paper veil keeps text luminous & crisp */
+:root:not([data-theme=dark]).has-bg-wallpaper .bg-wallpaper img{
+  filter:saturate(.76) brightness(1.08);
+}
+:root:not([data-theme=dark]).has-bg-wallpaper .bg-wallpaper::after{
+  content:'';
+  position:absolute;
+  inset:0;
+  background:linear-gradient(180deg,rgba(244,239,230,.82) 0%,rgba(244,239,230,.72) 48%,rgba(244,239,230,.84) 100%);
+  pointer-events:none;
+}
+:root:not([data-theme=dark]).has-bg-wallpaper .sidebar{
+  background:rgba(237,230,217,.94)!important;
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+}
+:root:not([data-theme=dark]).has-bg-wallpaper .topbar,
+:root:not([data-theme=dark]).has-bg-wallpaper .widget,
+:root:not([data-theme=dark]).has-bg-wallpaper .book-card,
+:root:not([data-theme=dark]).has-bg-wallpaper .stat,
+:root:not([data-theme=dark]).has-bg-wallpaper .continue,
+:root:not([data-theme=dark]).has-bg-wallpaper .profile-card{
+  background:rgba(255,253,249,.93)!important;
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+}
+:root:not([data-theme=dark]) .bg-3d-stage{opacity:.22!important}
 
 /* Editorial Typography Hierarchy */
 body{font-family:var(--font-ui);letter-spacing:-.005em}
@@ -2238,7 +2271,7 @@ h1,h2,.brand b,.sticky-brand b,.hero h2,.page-intro h1,.section-heading h2,.widg
 }
 .brand b{font-size:34px!important;letter-spacing:-.03em!important}
 .brand small{letter-spacing:.22em!important;font-weight:600;opacity:.75}
-.intro h1,.page-intro h1{font-size:clamp(30px,3.2vw,40px)!important;line-height:1.14!important}
+.intro h1,.page-intro h1{font-size:clamp(30px,3.2vw,40px)!important;line-height:1.14!important;color:var(--ink)}
 .hero h2{font-size:clamp(32px,3.4vw,46px)!important;line-height:1.12!important;font-weight:600!important}
 .hero h2 em{font-style:italic;color:var(--brass)!important;font-weight:500}
 .section-heading h2{font-size:25px!important;line-height:1.2}
@@ -2250,18 +2283,43 @@ h1,h2,.brand b,.sticky-brand b,.hero h2,.page-intro h1,.section-heading h2,.widg
   color:var(--brass)!important;
 }
 
-/* Dignified Chrome: Remove Flashy AI Neon Pills & Glows */
-.pulse-dot{display:none!important}
+/* Light Mode Hero Bookplate (replaces harsh mint-pink seasonal gradients with warm archival vellum) */
+:root:not([data-theme=dark]) .hero{
+  background:linear-gradient(135deg,#fbf8f1 0%,#f2e8d8 56%,#e8dcc6 100%)!important;
+  border:1px solid #d9cbb5!important;
+  box-shadow:0 22px 48px -28px rgba(45,32,18,.22),inset 0 1px 0 rgba(255,255,255,.85)!important;
+}
+:root:not([data-theme=dark]) .hero h2{color:#1b1713!important}
+:root:not([data-theme=dark]) .hero h2 em{color:#8c5e26!important}
+:root:not([data-theme=dark]) .hero p{color:#544a3f!important}
+:root:not([data-theme=dark]) .hero-scene{opacity:.42;filter:sepia(.28) saturate(.82)}
+:root:not([data-theme=dark]) .hero-sunbeams{
+  background:radial-gradient(circle,rgba(196,150,82,.18) 0%,rgba(27,67,50,.06) 45%,transparent 72%)!important;
+}
+:root:not([data-theme=dark]) .hero-bg-media::after{
+  background:linear-gradient(105deg,rgba(251,248,241,.90) 0%,rgba(242,232,216,.64) 52%,rgba(242,232,216,.18) 100%)!important;
+}
+:root:not([data-theme=dark]) .orbit,:root:not([data-theme=dark]) .orbit:after{
+  border-color:rgba(154,107,50,.22)!important;
+}
+:root:not([data-theme=dark]) .hero-note{color:#7c6345!important}
+
+/* Dignified Chrome: Remove Flashy AI Neon Pills, Glows & Rainbow Stat Stripes */
+.pulse-dot,.stat::before{display:none!important}
 .season-ribbon{
-  background:color-mix(in srgb,var(--surface) 88%,transparent)!important;
+  background:var(--surface)!important;
   border:1px solid var(--line)!important;
   border-radius:12px!important;
-  box-shadow:none!important;
+  box-shadow:0 6px 20px -14px rgba(38,28,18,.12)!important;
   padding:9px 14px!important;
 }
+[data-theme=dark] .season-ribbon{
+  background:color-mix(in srgb,var(--surface) 88%,transparent)!important;
+  box-shadow:none!important;
+}
 .season-pill{
-  background:transparent!important;
-  border:1px solid color-mix(in srgb,var(--brass) 45%,var(--line))!important;
+  background:color-mix(in srgb,var(--brass) 10%,transparent)!important;
+  border:1px solid color-mix(in srgb,var(--brass) 38%,var(--line))!important;
   color:var(--brass)!important;
   font-weight:600!important;
   letter-spacing:.1em!important;
@@ -2269,35 +2327,53 @@ h1,h2,.brand b,.sticky-brand b,.hero h2,.page-intro h1,.section-heading h2,.widg
   border-radius:6px!important;
 }
 .hero-eyebrow-pill{
-  background:color-mix(in srgb,var(--surface) 78%,transparent)!important;
-  border:1px solid color-mix(in srgb,var(--brass) 35%,var(--line))!important;
-  color:var(--brass)!important;
+  background:rgba(255,253,249,.88)!important;
+  border:1px solid rgba(154,107,50,.32)!important;
+  color:#8c5e26!important;
   border-radius:6px!important;
   padding:4px 10px!important;
   backdrop-filter:blur(8px);
 }
+[data-theme=dark] .hero-eyebrow-pill{
+  background:color-mix(in srgb,var(--surface) 78%,transparent)!important;
+  border-color:color-mix(in srgb,var(--brass) 35%,var(--line))!important;
+  color:var(--brass)!important;
+}
 .hero-chips span{
-  background:color-mix(in srgb,var(--surface) 72%,transparent)!important;
-  border:1px solid var(--line)!important;
+  background:rgba(255,253,249,.86)!important;
+  border:1px solid #dfd3c0!important;
+  color:#4f453a!important;
   border-radius:8px!important;
   backdrop-filter:blur(8px);
+}
+[data-theme=dark] .hero-chips span{
+  background:color-mix(in srgb,var(--surface) 72%,transparent)!important;
+  border-color:var(--line)!important;
+  color:var(--muted)!important;
 }
 
 /* Refined Luxury Primary CTA (replaces flashy AI neon shimmer) */
 .uiverse-cta{
   border-radius:10px!important;
   padding:0!important;
-  background:var(--green)!important;
-  color:#faf7f0!important;
-  border:1px solid color-mix(in srgb,var(--brass) 45%,var(--green))!important;
-  box-shadow:0 8px 22px -10px rgba(18,22,18,.42)!important;
+  background:#1b4332!important;
+  color:#faf6ee!important;
+  border:1px solid #2b5944!important;
+  box-shadow:0 10px 24px -12px rgba(27,67,50,.55)!important;
   transition:transform .2s ease,background-color .2s ease,box-shadow .2s ease!important;
+}
+.uiverse-cta:hover{
+  background:#133124!important;
+  transform:translateY(-2px);
+  box-shadow:0 14px 28px -12px rgba(27,67,50,.65)!important;
 }
 [data-theme=dark] .uiverse-cta{
   background:#c8a36a!important;
   color:#141310!important;
   border-color:#dfc08e!important;
+  box-shadow:0 8px 22px -10px rgba(0,0,0,.5)!important;
 }
+[data-theme=dark] .uiverse-cta:hover{background:#d4b27d!important}
 .uiverse-cta .cta-glow{display:none!important}
 .uiverse-cta .cta-inner{
   background:transparent!important;
@@ -2306,31 +2382,99 @@ h1,h2,.brand b,.sticky-brand b,.hero h2,.page-intro h1,.section-heading h2,.widg
   font-weight:600!important;
   letter-spacing:.02em;
 }
-.uiverse-cta:hover{transform:translateY(-2px);box-shadow:0 12px 26px -10px rgba(18,22,18,.52)!important}
 .hero-decor-btn{
   border-radius:10px!important;
-  background:color-mix(in srgb,var(--surface) 82%,transparent)!important;
-  border:1px solid var(--line)!important;
-  color:var(--ink)!important;
+  background:rgba(255,253,249,.9)!important;
+  border:1px solid #d6c8b3!important;
+  color:#1e1a16!important;
   backdrop-filter:blur(8px);
 }
+[data-theme=dark] .hero-decor-btn{
+  background:color-mix(in srgb,var(--surface) 82%,transparent)!important;
+  border-color:var(--line)!important;
+  color:var(--ink)!important;
+}
 
-/* Architectural Sidebar, Cards & Buttons */
+/* Architectural Bookstore Surfaces: Sidebar, Stats, Covers, Widgets & Bento */
 .sidebar{border-right:1px solid var(--line)!important}
-.nav-item{border-radius:9px!important;font-weight:500}
+.nav-item{border-radius:9px!important;font-weight:500;color:var(--muted)}
+.nav-item:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)!important;color:var(--ink)}
 .nav-item.active{
+  background:color-mix(in srgb,var(--green) 10%,var(--surface))!important;
+  color:var(--green)!important;
+  border:1px solid color-mix(in srgb,var(--green) 24%,var(--line))!important;
+  box-shadow:inset 3px 0 0 var(--green)!important;
+  font-weight:600!important;
+}
+[data-theme=dark] .nav-item.active{
   background:color-mix(in srgb,var(--brass) 14%,transparent)!important;
   color:var(--ink)!important;
   border:1px solid color-mix(in srgb,var(--brass) 34%,transparent)!important;
   box-shadow:inset 3px 0 0 var(--brass)!important;
-  font-weight:600!important;
 }
 .nav-item em{
-  background:color-mix(in srgb,var(--brass) 15%,transparent)!important;
+  background:color-mix(in srgb,var(--brass) 14%,transparent)!important;
   color:var(--brass)!important;
   border-radius:4px!important;
   font-weight:600;
 }
+
+/* Light Mode Bookstore Surfaces & Accents */
+:root:not([data-theme=dark]) .club-card{
+  background:linear-gradient(155deg,#e9f0eb 0%,#e0ebe3 100%)!important;
+  border:1px solid #cddcd1!important;
+}
+:root:not([data-theme=dark]) .club-card>svg{color:#1b4332!important}
+:root:not([data-theme=dark]) .club-card strong{color:#173528!important}
+:root:not([data-theme=dark]) .club-card p{color:#495d51!important}
+:root:not([data-theme=dark]) .club-card button{
+  background:#fffdf9!important;
+  border-color:#c9d8cd!important;
+  color:#1b4332!important;
+  font-weight:600;
+}
+:root:not([data-theme=dark]) .stat-icon{background:#e7efe9!important;color:#1b4332!important}
+:root:not([data-theme=dark]) .stat:nth-child(2) .stat-icon{background:#f5ece0!important;color:#9a6b32!important}
+:root:not([data-theme=dark]) .stat:nth-child(3) .stat-icon{background:#f3e9ec!important;color:#7a3b4e!important}
+:root:not([data-theme=dark]) .book-cover{
+  background:radial-gradient(circle at 50% 24%,#fbf7ef 0%,#eae1d1 100%)!important;
+  border:1px solid #e4dac9!important;
+}
+:root:not([data-theme=dark]) .season-stage-widget{
+  background:linear-gradient(160deg,#fffdf9 0%,#f1e9dc 100%)!important;
+  border:1px solid #dfd3c0!important;
+}
+:root:not([data-theme=dark]) .owner-environment{
+  background:linear-gradient(90deg,#f7f1e5 0%,#f2e9d8 100%)!important;
+  border:1px solid #dfd2bc!important;
+  color:#2b231b!important;
+}
+:root:not([data-theme=dark]) .owner-environment a{
+  background:#fffdf9!important;
+  border:1px solid #d7c9b3!important;
+  color:#1b4332!important;
+}
+:root:not([data-theme=dark]) .ambient-card{
+  background:linear-gradient(145deg,#1a362b 0%,#12261e 100%)!important;
+  border:1px solid #284b3c!important;
+  color:#f6f1e7!important;
+}
+:root:not([data-theme=dark]) .ambient-card .eyebrow{color:#d4ae76!important}
+:root:not([data-theme=dark]) .member-card{
+  background:linear-gradient(145deg,#f6efe2 0%,#ebe0cc 100%)!important;
+  border:1px solid #ddd0b8!important;
+  color:#2a2016!important;
+}
+:root:not([data-theme=dark]) .member-card .eyebrow{color:#8c5e26!important}
+:root:not([data-theme=dark]) .member-card p{color:#5e5041!important}
+:root:not([data-theme=dark]) .ring-track{stroke:#ebe3d5!important}
+:root:not([data-theme=dark]) .ring-progress{stroke:#1b4332!important}
+:root:not([data-theme=dark]) .progress-line{background:#e8dfd1!important}
+:root:not([data-theme=dark]) .progress-line span{background:#1b4332!important}
+:root:not([data-theme=dark]) .level-badge{background:#f4ead7!important;color:#855b26!important}
+[data-theme=dark] .ring-progress{stroke:#c8a36a!important}
+[data-theme=dark] .progress-line span{background:#c8a36a!important}
+
 .stat,.widget,.continue,.book-card,.hero,.profile-card,.bento-card{
   border-radius:14px!important;
   border-color:var(--line)!important;
