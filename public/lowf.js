@@ -1743,7 +1743,9 @@ async function readBookDiskCache(url){
  }catch{return null}
 }
 function writeBookDiskCache(url,payload){
- if(!('caches' in window)||!payload?.book||payload.book.access==='member'||payload.book.signedPdfUrl)return;
+ const bk=payload?.book;
+ if(!('caches' in window)||!bk||bk.access==='member')return;
+ if(bk.signedPdfUrl&&!bk.signedPdfUrl.startsWith('https://media.lowflibray.com/'))return;
  caches.open(BOOK_CACHE_NAME).then(c=>c.put(url,new Response(JSON.stringify(payload),{headers:{'Content-Type':'application/json','x-lowf-cached-at':String(Date.now())}}))).catch(()=>{});
 }
 function fetchBookDetail(id,{slim=false,ch=0}={}){
@@ -1757,11 +1759,11 @@ function fetchBookDetail(id,{slim=false,ch=0}={}){
  const qs=slim?`?slim=1&ch=${Math.max(0,Number(ch)||0)}`:'';
  const reqUrl='/api/books/'+encodeURIComponent(id)+qs;
  const p=(async()=>{
-  // Instant <15ms local Cache API hit for public EPUB chapters even after full page reload
+  // Instant <15ms local Cache API hit for public EPUB chapters & Edge-CDN PDF metadata even after full page reload
   const localBook=book(id);
-  if(slim&&localBook&&!localBook.pdfAssetId&&localBook.access!=='member'){
+  if(slim&&localBook&&localBook.access!=='member'){
    const disk=await readBookDiskCache(reqUrl);
-   if(disk?.book){
+   if(disk?.book&&(!disk.book.signedPdfUrl||disk.book.signedPdfUrl.startsWith('https://media.lowflibray.com/'))){
     const merged=mergeSlimBook(bookDetailCache.get(id)?.book,disk.book);
     bookDetailCache.set(id,{book:merged,exp:Date.now()+1800000});
     bookPrefetchMap.delete(key);

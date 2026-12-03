@@ -23,6 +23,7 @@
     "LOWF_ENV": "production",
     "LOWF_CANONICAL_ORIGIN": "https://www.lowflibray.com",
     "R2_ACCOUNT_ID": "6335b9fdd7bd98a19dab9797d53db85f",
-    "R2_BUCKET": "lowf-library-media"
+    "R2_BUCKET": "lowf-library-media",
+    "R2_PUBLIC_ORIGIN": "https://media.lowflibray.com"
   }
 }

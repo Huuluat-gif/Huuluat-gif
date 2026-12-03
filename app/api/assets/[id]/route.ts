@@ -1,6 +1,6 @@
 import { route } from '@/lib/api';
 import { authorizeAssetRead, signedAssetURL, streamPublicImageAsset } from '@/lib/assets';
-import { isR2Path } from '@/lib/r2';
+import { isR2Path, r2PublicUrl } from '@/lib/r2';
 import { storageStream } from '@/lib/storage';
 
 export const runtime = 'nodejs';
@@ -31,6 +31,19 @@ export const GET = route(async (request: Request, context: { params: Promise<{ i
       }
       return new Response(streamed.body, { status: streamed.status, headers });
     }
+  }
+  const publicEdgeUrl = asset.isPublic ? r2PublicUrl(asset.pathname) : null;
+  if (publicEdgeUrl) {
+    return new Response(null, {
+      status: 307,
+      headers: {
+        Location: publicEdgeUrl,
+        'Accept-Ranges': 'bytes',
+        'Cache-Control': 'public, max-age=3600, s-maxage=86400',
+        'Referrer-Policy': 'no-referrer',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
   }
   const url = await signedAssetURL(asset);
   return new Response(null, {

@@ -43,6 +43,15 @@ export function isR2Path(pathname: string): boolean {
   );
 }
 
+export function r2PublicUrl(pathname: string): string | null {
+  if (isIsolatedPreviewEnv() || !isR2Path(pathname)) return null;
+  const origin = (process.env.R2_PUBLIC_ORIGIN || '').trim().replace(/\/+$/, '');
+  if (!origin || !/^https:\/\//i.test(origin)) return null;
+  const cleanKey = pathname.replace(/^\/+/, '');
+  const encoded = cleanKey.split('/').map(encodeRFC3986).join('/');
+  return `${origin}/${encoded}`;
+}
+
 function requireR2(): R2Config {
   const cfg = getR2Config();
   if (!cfg) throw new HttpError(503, 'Kho lưu trữ Cloudflare R2 chưa được cấu hình.');

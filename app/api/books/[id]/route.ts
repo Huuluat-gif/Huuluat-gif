@@ -5,7 +5,7 @@ import { hasMembership } from '@/lib/membership';
 import { publicItem } from '@/lib/content';
 import { idSchema } from '@/lib/validation';
 import { hasPurchasedBook } from '@/lib/commerce';
-import { isR2Path } from '@/lib/r2';
+import { isR2Path, r2PublicUrl } from '@/lib/r2';
 import { storageSignedGetUrl } from '@/lib/storage';
 
 export const dynamic = 'force-dynamic';
@@ -111,12 +111,17 @@ export const GET = route(async (request, context: { params: Promise<{ id: string
       book.chapter = row.single_chapter;
     }
 
-    let hasDirectR2Pdf = false;
+    let hasEphemeralSignedPdf = false;
     const pdfPathname = typeof row.pdf_pathname === 'string' ? row.pdf_pathname : '';
     if (pdfPathname && entitled && isR2Path(pdfPathname)) {
       try {
-        book.signedPdfUrl = await storageSignedGetUrl(pdfPathname, 900);
-        hasDirectR2Pdf = true;
+        const edgeUrl = !isMemberOnly ? r2PublicUrl(pdfPathname) : null;
+        if (edgeUrl) {
+          book.signedPdfUrl = edgeUrl;
+        } else {
+          book.signedPdfUrl = await storageSignedGetUrl(pdfPathname, 900);
+          hasEphemeralSignedPdf = true;
+        }
       } catch {
         // Non-fatal fallback: client falls back to /api/assets/<pdfAssetId>
       }
@@ -124,7 +129,7 @@ export const GET = route(async (request, context: { params: Promise<{ id: string
 
     const cacheControl = isMemberOnly
       ? 'private, no-store, max-age=0'
-      : hasDirectR2Pdf
+      : hasEphemeralSignedPdf
         ? 'public, max-age=60, s-maxage=180, stale-while-revalidate=120'
         : 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400';
 
