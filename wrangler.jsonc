@@ -17,9 +17,12 @@
       "enabled": true
     }
   },
+  "keep_vars": true,
   "vars": {
     "CF_WORKERS": "1",
     "LOWF_ENV": "production",
-    "LOWF_CANONICAL_ORIGIN": "https://www.lowflibray.com"
+    "LOWF_CANONICAL_ORIGIN": "https://www.lowflibray.com",
+    "R2_ACCOUNT_ID": "6335b9fdd7bd98a19dab9797d53db85f",
+    "R2_BUCKET": "lowf-library-media"
   }
 }
