@@ -807,8 +807,14 @@
       st.heroCanvas = null; st.heroCtx = null; st.widgetPairs = [];
       return;
     }
+    const isPhone = window.innerWidth <= 767;
     const hero = document.querySelector('.hero');
-    if (hero && !hero.querySelector('.xmas-hero-canvas')) {
+    if (isPhone) {
+      // On phones, keep ONLY 1 unified 3D Christmas Village seamlessly integrated below Hero (no duplicate tree!)
+      document.querySelectorAll('.xmas-hero-canvas,.xmas-hotspot-tree,.xmas-hotspot-gift').forEach(el => el.remove());
+      st.heroCanvas = null;
+      st.heroCtx = null;
+    } else if (hero && !hero.querySelector('.xmas-hero-canvas')) {
       const c = document.createElement('canvas');
       c.className = 'xmas-hero-canvas';
       c.setAttribute('aria-hidden', 'true');
@@ -830,8 +836,10 @@
       giftBtn.addEventListener('click', triggerGiftSurprise);
       hero.appendChild(giftBtn);
     }
-    st.heroCanvas = hero?.querySelector('.xmas-hero-canvas') || null;
-    st.heroCtx = st.heroCanvas ? st.heroCanvas.getContext('2d') : null;
+    if (!isPhone) {
+      st.heroCanvas = hero?.querySelector('.xmas-hero-canvas') || null;
+      st.heroCtx = st.heroCanvas ? st.heroCanvas.getContext('2d') : null;
+    }
 
     st.widgetPairs = [];
     document.querySelectorAll('.season-stage-widget .season-stage-box').forEach(stageBox => {
@@ -839,8 +847,14 @@
       if (!wc) {
         wc = document.createElement('canvas');
         wc.className = 'xmas-widget-canvas';
-        wc.title = 'Bấm vào Cây Thông để phát / tắt nhạc Giáng Sinh';
-        wc.addEventListener('click', toggleTreeMusic);
+        wc.title = 'Bấm vào Cây Thông để phát / tắt nhạc Giáng Sinh · Bấm hộp quà nhận Xu';
+        wc.addEventListener('click', e => {
+          const r = wc.getBoundingClientRect();
+          const relY = (e.clientY - r.top) / Math.max(1, r.height);
+          const relX = (e.clientX - r.left) / Math.max(1, r.width);
+          if (relY > 0.78 && relX > 0.28 && relX < 0.72) triggerGiftSurprise();
+          else toggleTreeMusic();
+        });
         stageBox.insertBefore(wc, stageBox.firstChild);
       }
       const wctx = wc.getContext('2d');
@@ -991,7 +1005,12 @@
     if (!st.raf) st.raf = requestAnimationFrame(loop);
   }
 
-  window.addEventListener('resize', resizeCanvases, { passive: true });
+  window.addEventListener('resize', () => {
+    if (!isChristmasActive()) return;
+    const isPhone = window.innerWidth <= 767;
+    if ((isPhone && st.heroCanvas) || (!isPhone && !st.heroCanvas)) mountCanvases();
+    else resizeCanvases();
+  }, { passive: true });
   window.addEventListener('pointermove', e => {
     if (!isChristmasActive()) return;
     st.mouseX = e.clientX / Math.max(1, window.innerWidth);
