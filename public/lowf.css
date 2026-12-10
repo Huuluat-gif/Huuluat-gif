@@ -2513,3 +2513,68 @@ h1,h2,.brand b,.sticky-brand b,.hero h2,.page-intro h1,.section-heading h2,.widg
   .hero.has-hero-image .hero-art{position:relative!important;right:auto!important;top:auto!important;bottom:auto!important;width:100%!important}
 }
 .cover-tpl-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+
+/* ==========================================================================
+   27. Live 3D Christmas Village, Realistic Spruce Tree, Santa & Music Box
+   ========================================================================== */
+.xmas-hero-canvas{
+  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;border-radius:inherit;
+}
+[data-season=christmas] .hero-scene,
+[data-season=christmas] .hero-landmark-3d{display:none!important}
+[data-season=christmas] .hero .hero-copy{z-index:3}
+[data-season=christmas] .hero .hero-art{z-index:2}
+.xmas-hotspot-tree{
+  position:absolute;right:18px;bottom:66px;width:152px;height:185px;z-index:4;
+  background:transparent;border:0;cursor:pointer;border-radius:999px;
+}
+.xmas-hotspot-gift{
+  position:absolute;right:12px;bottom:6px;width:168px;height:62px;z-index:4;
+  background:transparent;border:0;cursor:pointer;border-radius:12px;
+}
+.xmas-widget-canvas{
+  position:absolute;inset:0;width:100%;height:100%;cursor:pointer;z-index:2;border-radius:inherit;
+}
+[data-season=christmas] .season-stage-box > svg,
+[data-season=christmas] .season-stage-box .lm3d-rig{display:none!important}
+[data-season=christmas] .season-stage-box{
+  position:relative;min-height:248px;border-radius:14px;overflow:hidden;
+}
+.season-stage-badge.xmas-music-live{
+  border-color:rgba(224,186,114,.65)!important;
+  box-shadow:0 0 18px rgba(200,163,106,.32)!important;
+}
+@keyframes xmasGoldShimmer{
+  0%{background-position:0% 50%}
+  50%{background-position:100% 50%}
+  100%{background-position:0% 50%}
+}
+[data-season=christmas] .hero h2 em{
+  font-family:'Great Vibes','Cormorant Garamond',Georgia,serif!important;
+  font-style:normal!important;
+  font-size:1.22em;
+  line-height:1.05;
+  padding-right:4px;
+  background:linear-gradient(125deg,#b8893c 0%,#fcebb4 28%,#c89b4b 52%,#fff2c6 76%,#9e7028 100%);
+  background-size:220% auto;
+  -webkit-background-clip:text;
+  background-clip:text;
+  -webkit-text-fill-color:transparent;
+  animation:xmasGoldShimmer 6s ease-in-out infinite;
+}
+:root:not([data-theme=dark])[data-season=christmas] .hero h2 em{
+  background:linear-gradient(125deg,#87591d 0%,#c9963e 30%,#7c5018 55%,#b88432 80%,#6e4512 100%);
+  background-size:220% auto;
+  -webkit-background-clip:text;
+  background-clip:text;
+  -webkit-text-fill-color:transparent;
+}
+.decor-select{
+  width:100%;margin-top:6px;padding:9px 11px;border-radius:10px;
+  background:var(--surface);border:1px solid var(--line);color:var(--ink);
+  font-size:11.5px;font-weight:500;cursor:pointer;
+}
+@media(max-width:767px){
+  .xmas-hotspot-tree{right:8px;bottom:48px;width:110px;height:135px}
+  .xmas-hotspot-gift{right:6px;bottom:4px;width:120px;height:46px}
+}
