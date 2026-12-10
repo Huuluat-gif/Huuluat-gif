@@ -18,9 +18,9 @@
       badge: 'Nam · Podcast Review',
       style: 'Trầm ấm, kể chuyện có nhịp điệu như kênh review truyện & podcast',
       gender: 'male',
-      pitch: 0.90,
-      rateMul: 1.01,
-      pauseMul: 1.08,
+      pitch: 0.96,
+      rateMul: 1.0,
+      pauseMul: 1.05,
       volume: 1,
       regions: ['vi-vn', 'en-us', 'en-gb'],
       hints: ['namminh', 'nam minh', 'christopher', 'guy', 'alex', 'daniel', 'an'],
@@ -48,8 +48,8 @@
       badge: 'Nam · Kịch Tính',
       style: 'Nội lực, hào sảng, nhấn cao trào · hợp tiên hiệp & tiểu thuyết',
       gender: 'male',
-      pitch: 0.84,
-      rateMul: 1.04,
+      pitch: 0.94,
+      rateMul: 1.03,
       pauseMul: 1.0,
       volume: 1,
       regions: ['vi-vn', 'en-gb', 'en-us'],
@@ -159,7 +159,7 @@
   }
 
   function normalizedName(voice) {
-    return String(voice?.name || '').normalize('NFD').replace(/[\u0000-\u036f]/g, '').toLowerCase();
+    return String(voice?.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   }
   function isCleanVoice(voice) {
     if (!voice || typeof voice.name !== 'string' || typeof voice.lang !== 'string') return false;
@@ -294,23 +294,24 @@
     for (const sentence of raw) {
       const trimmed = sentence.trim();
       if (!trimmed) continue;
-      if (trimmed.length <= 125) {
+      // Keep complete sentences intact (up to 220 chars) so TTS handles commas naturally without choppy stops!
+      if (trimmed.length <= 220) {
         output.push(trimmed);
         continue;
       }
-      const clauses = trimmed.split(/(?<=[,;:\u2014\u2013…])\s+/u);
+      const clauses = trimmed.split(/(?<=[;:\u2014\u2013…])\s+|(?<=,)\s+/u);
       let line = '';
       for (const clause of clauses) {
-        if (line && line.length + clause.length + 1 > 125) {
+        if (line && line.length + clause.length + 1 > 210) {
           output.push(line);
           line = '';
         }
-        if (clause.length <= 125) {
+        if (clause.length <= 210) {
           line += (line ? ' ' : '') + clause;
         } else {
           for (const word of clause.split(/\s+/u)) {
             if (!word) continue;
-            if (line && line.length + word.length + 1 > 125) {
+            if (line && line.length + word.length + 1 > 210) {
               output.push(line);
               line = '';
             }
@@ -368,13 +369,13 @@
   function naturalPauseMs(chunk, persona) {
     if (!chunk) return 0;
     const t = chunk.text.trim();
-    let ms = 195;
-    if (chunk.isHeading) ms = 540;
-    else if (chunk.isParagraphEnd) ms = 420;
-    else if (/[…]$|\.\.\.$/.test(t)) ms = 360;
-    else if (/[?!？！]$/.test(t)) ms = 290;
-    else if (/[;:\u2014]$/u.test(t)) ms = 180;
-    else if (/,$/.test(t)) ms = 135;
+    let ms = 110;
+    if (chunk.isHeading) ms = 420;
+    else if (chunk.isParagraphEnd) ms = 280;
+    else if (/[…]$|\.\.\.$/.test(t)) ms = 240;
+    else if (/[?!？！]$/.test(t)) ms = 190;
+    else if (/[;:\u2014]$/u.test(t)) ms = 90;
+    else if (/,$/.test(t)) ms = 40;
     return Math.round(ms * (persona?.pauseMul || 1));
   }
 
@@ -572,26 +573,22 @@
     const utterance = new SpeechSynthesisUtterance(chunk.text);
     utterance.lang = settings.language;
 
-    // Expressive podcast prosody contour (headings, dialogue, questions, dramatic pauses)
+    // Subtle natural contour (clamped near 1.0 so macOS/iOS Vietnamese voices never distort!)
     let rate = settings.rate * (persona?.rateMul || 1);
     let pitch = persona?.pitch || 1;
     if (chunk.isHeading) {
-      rate *= 0.91;
-      pitch = Math.max(0.75, pitch - 0.03);
+      rate *= 0.94;
+      pitch = Math.max(0.93, pitch - 0.02);
     } else if (chunk.isDialogue) {
-      pitch = Math.min(1.22, pitch + 0.035);
-      rate *= 1.02;
+      pitch = Math.min(1.06, pitch + 0.02);
+      rate *= 1.01;
     } else if (/\?$/.test(chunk.text)) {
-      pitch = Math.min(1.25, pitch + 0.04);
-    } else if (/!$/.test(chunk.text)) {
-      rate *= 1.04;
-      pitch = Math.min(1.24, pitch + 0.03);
+      pitch = Math.min(1.06, pitch + 0.02);
     } else if (/[…]$|\.\.\.$/.test(chunk.text)) {
-      rate *= 0.92;
-      pitch = Math.max(0.75, pitch - 0.02);
+      rate *= 0.94;
     }
-    utterance.rate = Math.max(0.65, Math.min(1.6, Number(rate.toFixed(2))));
-    utterance.pitch = Math.max(0.7, Math.min(1.3, Number(pitch.toFixed(2))));
+    utterance.rate = Math.max(0.72, Math.min(1.5, Number(rate.toFixed(2))));
+    utterance.pitch = Math.max(0.92, Math.min(1.08, Number(pitch.toFixed(2))));
     utterance.volume = persona?.volume ?? 1;
     if (settings.voice) utterance.voice = settings.voice;
 
@@ -661,8 +658,13 @@
       ? `Đang nghe thử giọng ${persona.name}${engineTag}…`
       : `Đang kể chuyện cùng ${persona.name}${engineTag}.`;
     announce();
-    if (neuralStatus.available) speakNextNeural(generation);
-    else speakNextBrowser(generation);
+    if (neuralStatus.available) {
+      speakNextNeural(generation);
+    } else {
+      // Wait 45ms after synth.cancel() so Chrome/Safari never silently swallow the first utterance
+      const tok = generation;
+      pauseTimer = setTimeout(() => speakNextBrowser(tok), 45);
+    }
     return true;
   }
 
@@ -841,7 +843,10 @@
             message = `Đã chuyển sang giọng ${persona.name}.`;
             announce();
             if (neuralStatus.available) speakNextNeural(generation);
-            else speakNextBrowser(generation);
+            else {
+              const tok = generation;
+              pauseTimer = setTimeout(() => speakNextBrowser(tok), 45);
+            }
             return;
           }
         }
