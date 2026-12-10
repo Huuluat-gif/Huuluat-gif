@@ -2591,6 +2591,7 @@ h1,h2,.brand b,.sticky-brand b,.hero h2,.page-intro h1,.section-heading h2,.widg
   background:var(--surface);border:1px solid var(--line);color:var(--ink);
   font-size:11.5px;font-weight:500;cursor:pointer;
 }
+.mobile-hero-figurine{display:none}
 .mobile-season-stage-wrap{display:none}
 @media(max-width:1050px){
   .mobile-season-stage-wrap{display:block;margin-top:14px}
@@ -2598,8 +2599,20 @@ h1,h2,.brand b,.sticky-brand b,.hero h2,.page-intro h1,.section-heading h2,.widg
   .mobile-season-stage-wrap .season-stage-box{min-height:240px!important;height:252px!important}
 }
 @media(max-width:767px){
-  /* Remove duplicate hero tree on phones; keep ONE unified 3D Christmas Village below Hero */
+  /* Remove duplicate hero tree on phones; balance the right side of the 3 books with the 3D Snowman figurine */
   .xmas-hero-canvas,.xmas-hotspot-tree,.xmas-hotspot-gift{display:none!important}
+  .mobile-hero-figurine{
+    display:flex!important;align-items:flex-end;justify-content:center;
+    position:absolute!important;right:-2px!important;bottom:4px!important;
+    width:136px!important;height:162px!important;z-index:4!important;pointer-events:none!important;
+  }
+  .mobile-hero-figurine svg{
+    width:132px!important;height:158px!important;display:block;
+    filter:drop-shadow(0 10px 16px rgba(24,20,14,.22));
+  }
+  [data-theme=dark] .mobile-hero-figurine svg{
+    filter:drop-shadow(0 12px 20px rgba(0,0,0,.55));
+  }
   /* Invisible scroll performance boost for 993+ book cards (zero visual change) */
   .book-card{content-visibility:auto;contain-intrinsic-size:165px 285px}
 
