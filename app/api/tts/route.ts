@@ -7,6 +7,10 @@ interface PodcastPersona {
   name: string;
   geminiVoice: string;
   geminiStyle: string;
+  azureVoiceVi: string;
+  azureVoiceEn: string;
+  azureRate: string;
+  azurePitch: string;
   fptVoice: string;
   fptSpeed: string;
   elevenVoiceId: string;
@@ -18,6 +22,10 @@ const PODCAST_PERSONAS: Record<string, PodcastPersona> = {
     name: 'Minh Quân',
     geminiVoice: 'Charon',
     geminiStyle: 'Read aloud warmly and expressively like a Vietnamese storytelling podcast host',
+    azureVoiceVi: 'vi-VN-NamMinhNeural',
+    azureVoiceEn: 'en-US-AndrewMultilingualNeural',
+    azureRate: '-2%',
+    azurePitch: '-2%',
     fptVoice: 'leminh',
     fptSpeed: '0',
     elevenVoiceId: process.env.ELEVENLABS_VOICE_MINH_QUAN || 'pNInz6obpgDQGcFmaJgB',
@@ -27,6 +35,10 @@ const PODCAST_PERSONAS: Record<string, PodcastPersona> = {
     name: 'Thảo Vy',
     geminiVoice: 'Aoede',
     geminiStyle: 'Read aloud gently and warmly like a soothing Vietnamese healing-book podcast host',
+    azureVoiceVi: 'vi-VN-HoaiMyNeural',
+    azureVoiceEn: 'en-US-AvaMultilingualNeural',
+    azureRate: '-5%',
+    azurePitch: '-1%',
     fptVoice: 'banmai',
     fptSpeed: '-0.5',
     elevenVoiceId: process.env.ELEVENLABS_VOICE_THAO_VY || 'EXAVITQu4vr4xnSDxMaL',
@@ -36,6 +48,10 @@ const PODCAST_PERSONAS: Record<string, PodcastPersona> = {
     name: 'Bảo Nam',
     geminiVoice: 'Fenrir',
     geminiStyle: 'Read aloud with rich dramatic emotion like an epic Vietnamese audiobook narrator',
+    azureVoiceVi: 'vi-VN-NamMinhNeural',
+    azureVoiceEn: 'en-US-BrianMultilingualNeural',
+    azureRate: '+2%',
+    azurePitch: '-4%',
     fptVoice: 'minhquang',
     fptSpeed: '0.5',
     elevenVoiceId: process.env.ELEVENLABS_VOICE_BAO_NAM || 'VR6AewLTigWG4xSOukaG',
@@ -45,6 +61,10 @@ const PODCAST_PERSONAS: Record<string, PodcastPersona> = {
     name: 'An Nhiên',
     geminiVoice: 'Leda',
     geminiStyle: 'Read aloud softly, calmly, and unhurriedly like a peaceful bedtime Vietnamese audiobook',
+    azureVoiceVi: 'vi-VN-HoaiMyNeural',
+    azureVoiceEn: 'en-US-EmmaMultilingualNeural',
+    azureRate: '-10%',
+    azurePitch: '-3%',
     fptVoice: 'linhsan',
     fptSpeed: '-1',
     elevenVoiceId: process.env.ELEVENLABS_VOICE_AN_NHIEN || 'MF3mGyEYCl7XYWbV9V6O',
@@ -54,6 +74,10 @@ const PODCAST_PERSONAS: Record<string, PodcastPersona> = {
     name: 'Hà My',
     geminiVoice: 'Kore',
     geminiStyle: 'Read aloud clearly and expressively like a professional Vietnamese audiobook narrator',
+    azureVoiceVi: 'vi-VN-HoaiMyNeural',
+    azureVoiceEn: 'en-US-JennyNeural',
+    azureRate: '0%',
+    azurePitch: '+2%',
     fptVoice: 'banmai',
     fptSpeed: '0',
     elevenVoiceId: process.env.ELEVENLABS_VOICE_THAO_VY || 'EXAVITQu4vr4xnSDxMaL',
@@ -63,17 +87,64 @@ const PODCAST_PERSONAS: Record<string, PodcastPersona> = {
     name: 'Minh Khôi',
     geminiVoice: 'Orus',
     geminiStyle: 'Read aloud thoughtfully and steadily like a Vietnamese non-fiction podcast narrator',
+    azureVoiceVi: 'vi-VN-NamMinhNeural',
+    azureVoiceEn: 'en-US-GuyNeural',
+    azureRate: '-3%',
+    azurePitch: '-3%',
     fptVoice: 'leminh',
     fptSpeed: '0',
     elevenVoiceId: process.env.ELEVENLABS_VOICE_MINH_QUAN || 'pNInz6obpgDQGcFmaJgB',
   },
 };
 
-function activeProvider(): 'gemini' | 'elevenlabs' | 'fpt' | 'browser' {
-  if ((process.env.GEMINI_API_KEY || '').trim()) return 'gemini';
-  if ((process.env.ELEVENLABS_API_KEY || '').trim()) return 'elevenlabs';
-  if ((process.env.FPT_AI_API_KEY || '').trim()) return 'fpt';
-  return 'browser';
+type TtsProvider = 'azure' | 'fpt' | 'gemini' | 'elevenlabs';
+
+function configuredProviders(): TtsProvider[] {
+  const list: TtsProvider[] = [];
+  if ((process.env.AZURE_SPEECH_KEY || '').trim()) list.push('azure');
+  if ((process.env.FPT_AI_API_KEY || '').trim()) list.push('fpt');
+  if ((process.env.GEMINI_API_KEY || '').trim()) list.push('gemini');
+  if ((process.env.ELEVENLABS_API_KEY || '').trim()) list.push('elevenlabs');
+  return list;
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+async function synthesizeAzure(text: string, persona: PodcastPersona, lang: string): Promise<{ bytes: Uint8Array; contentType: string }> {
+  const apiKey = (process.env.AZURE_SPEECH_KEY || '').trim();
+  const region = (process.env.AZURE_SPEECH_REGION || 'southeastasia').trim().toLowerCase();
+  const isEn = lang.startsWith('en');
+  const voiceName = isEn ? persona.azureVoiceEn : persona.azureVoiceVi;
+  const xmlLang = isEn ? 'en-US' : 'vi-VN';
+  // Insert gentle human breathing pauses on ellipsis / em-dash for podcast cadence
+  const ssmlBody = escapeXml(text)
+    .replace(/(\.\.\.|…)/g, '<break time="260ms"/>')
+    .replace(/\s+[—–]\s+/g, '<break time="180ms"/> ');
+
+  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${xmlLang}"><voice name="${voiceName}"><prosody rate="${persona.azureRate}" pitch="${persona.azurePitch}">${ssmlBody}</prosody></voice></speak>`;
+
+  const res = await fetch(`https://${encodeURIComponent(region)}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+    method: 'POST',
+    headers: {
+      'Ocp-Apim-Subscription-Key': apiKey,
+      'Content-Type': 'application/ssml+xml',
+      'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
+      'User-Agent': 'LowfLibraryTTS/1.0',
+    },
+    body: ssml,
+  });
+  if (!res.ok) {
+    const detail = (await res.text().catch(() => '')).slice(0, 180);
+    throw new HttpError(res.status === 429 ? 429 : 502, `Azure Neural TTS lỗi (${res.status}): ${detail || 'request failed'}`);
+  }
+  return { bytes: new Uint8Array(await res.arrayBuffer()), contentType: 'audio/mpeg' };
 }
 
 function pcm16ToWav(pcm: Uint8Array, sampleRate = 24000, channels = 1, bitsPerSample = 16): Uint8Array {
@@ -235,11 +306,13 @@ async function synthesizeFpt(text: string, persona: PodcastPersona): Promise<{ b
 }
 
 export const GET = route(async () => {
-  const provider = activeProvider();
+  const providers = configuredProviders();
+  const provider = providers[0] || 'browser';
   return Response.json(
     {
-      available: provider !== 'browser',
+      available: providers.length > 0,
       provider,
+      providers,
       voices: Object.values(PODCAST_PERSONAS).map((p) => ({ id: p.id, name: p.name })),
     },
     {
@@ -250,16 +323,16 @@ export const GET = route(async () => {
   );
 });
 
-async function ttsEdgeCacheKey(origin: string, provider: string, personaId: string, lang: string, text: string): Promise<Request> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`v2|${provider}|${personaId}|${lang}|${text}`));
+async function ttsEdgeCacheKey(origin: string, personaId: string, lang: string, text: string): Promise<Request> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`v3|${personaId}|${lang}|${text}`));
   const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-  return new Request(`${origin}/__tts_cache/v2/${encodeURIComponent(personaId)}/${hex}.wav`, { method: 'GET' });
+  return new Request(`${origin}/__tts_cache/v3/${encodeURIComponent(personaId)}/${hex}.audio`, { method: 'GET' });
 }
 
 export const POST = route(async (request) => {
-  const provider = activeProvider();
-  if (provider === 'browser') {
-    throw new HttpError(503, 'Chưa gắn API key giọng AI Podcast (GEMINI_API_KEY / ELEVENLABS_API_KEY / FPT_AI_API_KEY).', 'TTS_UNCONFIGURED');
+  const providers = configuredProviders();
+  if (!providers.length) {
+    throw new HttpError(503, 'Chưa gắn API key giọng AI Podcast (AZURE_SPEECH_KEY / FPT_AI_API_KEY / GEMINI_API_KEY).', 'TTS_UNCONFIGURED');
   }
 
   const body = (await request.json().catch(() => ({}))) as {
@@ -278,7 +351,7 @@ export const POST = route(async (request) => {
   // Shared Cloudflare Edge Cache on our own origin (awaited before return so Cloudflare persists it!)
   const origin = new URL(request.url).origin;
   const edgeCache = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
-  const cacheReq = edgeCache ? await ttsEdgeCacheKey(origin, provider, persona.id, lang, text) : null;
+  const cacheReq = edgeCache ? await ttsEdgeCacheKey(origin, persona.id, lang, text) : null;
   if (edgeCache && cacheReq) {
     try {
       const hit = await edgeCache.match(cacheReq);
@@ -290,17 +363,39 @@ export const POST = route(async (request) => {
     } catch {}
   }
 
-  let out: { bytes: Uint8Array; contentType: string };
-  if (provider === 'gemini') out = await synthesizeGemini(text, persona, lang);
-  else if (provider === 'elevenlabs') out = await synthesizeElevenLabs(text, persona);
-  else out = await synthesizeFpt(text, persona);
+  // Automatic Multi-Provider Failover: Azure Neural (500k/mo) -> FPT.AI (100k/mo) -> Gemini -> ElevenLabs
+  // Skip FPT.AI for English text since FPT.AI is Vietnamese-specialized.
+  const order = lang.startsWith('en') ? providers.filter((p) => p !== 'fpt') : providers;
+  const effectiveOrder = order.length ? order : providers;
+
+  let out: { bytes: Uint8Array; contentType: string } | null = null;
+  let usedProvider: TtsProvider = effectiveOrder[0];
+  let lastError: unknown = null;
+
+  for (const prov of effectiveOrder) {
+    try {
+      if (prov === 'azure') out = await synthesizeAzure(text, persona, lang);
+      else if (prov === 'fpt') out = await synthesizeFpt(text, persona);
+      else if (prov === 'gemini') out = await synthesizeGemini(text, persona, lang);
+      else out = await synthesizeElevenLabs(text, persona);
+      usedProvider = prov;
+      break;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  if (!out) {
+    if (lastError instanceof HttpError) throw lastError;
+    throw new HttpError(502, 'Tất cả nguồn giọng AI Podcast hiện tạm bận, thử lại sau giây lát.', 'TTS_UNAVAILABLE');
+  }
 
   const response = new Response(out.bytes.buffer as ArrayBuffer, {
     status: 200,
     headers: {
       'Content-Type': out.contentType,
       'Cache-Control': 'public, max-age=604800, s-maxage=604800',
-      'X-Lowf-TTS-Provider': provider,
+      'X-Lowf-TTS-Provider': usedProvider,
       'X-Lowf-TTS-Cache': 'MISS',
     },
   });
