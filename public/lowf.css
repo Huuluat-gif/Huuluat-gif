@@ -2714,3 +2714,89 @@ body.is-scrolled .sticky-brand-mark.is-lowf-book{
   background:rgba(255,255,255,.16)!important;border-color:rgba(255,255,255,.26)!important;
   color:#fdfcf7!important;--logo-gold:#f3cf7a;
 }
+
+/* ==========================================================================
+   28. Zero-Lag GPU Polish, Contrast Fixes & Desktop/Mobile Glitch Cleanup
+   ========================================================================== */
+/* Keep ambient seasonal particles strictly behind content cards so they never obscure text or force GPU re-blur */
+.app-shell{position:relative;z-index:2}
+.petals-layer{z-index:0!important;opacity:.52;will-change:auto}
+.petals-layer span{box-shadow:none!important}
+
+/* Eliminate heavy GPU backdrop-filter stalls over animated backgrounds & theme-switch overlay bleed */
+.sidebar,.topbar,.hero-eyebrow-pill,.hero-chips span,.hero-decor-btn{
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+.sidebar,.topbar,.workspace,.page-layout,.widget,.book-card,.stat,.continue,.season-ribbon,.button-primary,.button-soft{
+  transition-property:transform,opacity,border-color,box-shadow!important;
+}
+
+/* Desktop sidebar & header ergonomics: eliminate duplicate topbar logo, stale chevron & 900px bottom clipping */
+@media(min-width:1025px){
+  .topbar .sticky-brand{display:none!important}
+  .sidebar{padding:18px 16px 14px!important}
+  .sidebar .nav-label{margin:16px 10px 7px!important}
+  .sidebar .nav-list{gap:3px!important}
+  .sidebar .nav-item{min-height:36px!important;padding:7px 11px!important;font-size:11.5px!important}
+  .sidebar .sidebar-bottom{padding-top:12px!important}
+  .sidebar .club-card{padding:12px 13px!important}
+  .sidebar .club-card>svg{width:20px!important;height:20px!important;margin-bottom:7px!important}
+  .sidebar .club-card p{line-height:1.55!important;margin:4px 0 9px!important}
+  .sidebar .club-card button{padding:7px 9px!important}
+  .sidebar .theme-row{padding:11px 4px!important}
+  .sidebar .sidebar-user{padding:10px 2px 0!important}
+}
+.nav-item:not(.active) .nav-arrow{display:none!important}
+
+/* Sub-views without a right panel expand cleanly to full width (fixes 160px empty right strip) */
+.page-layout:has(> .right-panel:empty){
+  grid-template-columns:minmax(0,1fr)!important;
+}
+
+/* Dark Mode visual harmony: no harsh bright-white bookmark circles or bright snow box */
+[data-theme=dark] .bookmark{
+  background:rgba(18,24,20,.84)!important;
+  color:#e8e2d5!important;
+  border:1px solid rgba(226,190,114,.25)!important;
+  box-shadow:0 4px 12px rgba(0,0,0,.45)!important;
+}
+[data-theme=dark] .bookmark.saved{
+  background:#c8a36a!important;
+  color:#141310!important;
+  border-color:#e2be72!important;
+}
+[data-theme=dark] [data-season=christmas] .season-stage-box{
+  background:linear-gradient(180deg,#0f1713 0%,#141c17 62%,var(--surface) 100%)!important;
+}
+
+/* Soft fade on horizontal category filter pills so right-edge labels never look hard-sliced */
+.filters{
+  -webkit-mask-image:linear-gradient(90deg,#000 0%,#000 92%,transparent 100%);
+  mask-image:linear-gradient(90deg,#000 0%,#000 92%,transparent 100%);
+  padding-right:24px;
+}
+
+/* Crisp active tab & button text contrast in both Light and Dark modes */
+:root:not([data-theme=dark]) .page-tabs .button-primary{
+  background:#1b4332!important;
+  color:#faf6ee!important;
+}
+[data-theme=dark] .page-tabs .button-primary{
+  background:#c8a36a!important;
+  color:#141310!important;
+}
+
+/* Mobile 390px micro-refinements: Snowman breathing space beside 3rd book + wider header search */
+@media(max-width:767px){
+  .mobile-hero-snowman{
+    right:-4px!important;
+    transform:scale(.9)!important;
+    transform-origin:right bottom!important;
+  }
+}
+@media(max-width:480px){
+  .topbar{gap:5px!important;padding:0 8px!important}
+  .topbar .sticky-brand{padding:4px 8px 4px 5px!important;gap:4px!important}
+  .topbar .search{min-width:96px!important;padding:7px 9px!important;gap:6px!important}
+}

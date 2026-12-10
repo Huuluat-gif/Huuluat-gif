@@ -104,13 +104,20 @@ export const GET = route(async (request) => {
     user ? getPurchasedBookIds(user.id) : Promise.resolve([]),
   ]);
 
+  const activeDesign = draftRequested
+    ? draftDesignRows?.[0]?.settings || defaultDesign
+    : catalog.publishedDesign || defaultDesign;
+  const activeDecor = (activeDesign as { decor?: { christmasTrackId?: unknown } })?.decor;
+  const christmasTrackId = typeof activeDecor?.christmasTrackId === 'string' ? activeDecor.christmasTrackId.trim() : '';
+
   const bought = new Set(purchases);
   const collection = (kind: string) =>
     catalog.rows
       .filter((r) => r.kind === kind)
       .map((r) => {
         const purchased = kind === 'books' && bought.has(r.id);
-        const item = publicItem(r as unknown as Record<string, unknown>, entitled || purchased);
+        const isPublicTreeTrack = kind === 'tracks' && !!christmasTrackId && r.id === christmasTrackId;
+        const item = publicItem(r as unknown as Record<string, unknown>, entitled || purchased || isPublicTreeTrack);
         if (kind === 'books') {
           item.purchased = purchased;
           item.chapterCount = r.chapter_count;
@@ -122,10 +129,6 @@ export const GET = route(async (request) => {
         }
         return item;
       });
-
-  const activeDesign = draftRequested
-    ? draftDesignRows?.[0]?.settings || defaultDesign
-    : catalog.publishedDesign || defaultDesign;
 
   const payload = {
     books: collection('books'),

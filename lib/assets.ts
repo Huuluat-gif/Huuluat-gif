@@ -178,6 +178,13 @@ export async function authorizeAssetRead(id: string): Promise<AssetRow & { isPub
       : await sql`SELECT id, kind, data->>'access' AS access FROM lowf_content WHERE status = 'published' AND data->>'assetId' = ${id} LIMIT 20`;
 
   if (references.some(row => row.access === 'free' || row.access == null)) return { ...asset, isPublic: true };
+  if (asset.kind === 'audio' && references.length > 0) {
+    const treeDesigns = await sql`SELECT settings->'decor'->>'christmasTrackId' AS track_id FROM lowf_design_versions WHERE status = 'published' LIMIT 1`;
+    const treeTrackId = String(treeDesigns[0]?.track_id || '').trim();
+    if (treeTrackId && references.some(row => String(row.id) === treeTrackId)) {
+      return { ...asset, isPublic: true };
+    }
+  }
   const user = await getUser();
   if (user && (user.isAdmin || user.id === asset.owner_id)) return asset;
   if (user && references.length > 0 && await hasMembership(user.id)) return asset;

@@ -162,12 +162,13 @@ type DesignDecor = {
   aurora?: boolean;
   paperGrain?: boolean;
   cardStyle?: "hardcover" | "glass" | "minimal";
+  christmasTrackId?: string;
 };
 type Design = {
   brand: {
     name: string;
     tagline: string;
-    logoPreset?: "sprout" | "open-book" | "monogram" | "moon-book" | "feather" | "lotus";
+    logoPreset?: "lowf-book" | "sprout" | "open-book" | "monogram" | "moon-book" | "feather" | "lotus";
     logoAssetId?: string;
     faviconAssetId?: string;
     logoDataUrl?: string;
@@ -253,7 +254,7 @@ const sectionLabels: Record<string, string> = {
   ambient: "Không gian âm nhạc",
   deal: "Gói thành viên",
 };
-const defaultDecor: Required<Omit<DesignDecor, "bgImageAssetId">> & { bgImageAssetId?: string } = {
+const defaultDecor: Required<Omit<DesignDecor, "bgImageAssetId" | "christmasTrackId">> & { bgImageAssetId?: string; christmasTrackId?: string } = {
   preset: "blush",
   season: "spring",
   bgPattern: "orbs3d",
@@ -270,6 +271,7 @@ const defaultDecor: Required<Omit<DesignDecor, "bgImageAssetId">> & { bgImageAss
   aurora: true,
   paperGrain: true,
   cardStyle: "hardcover",
+  christmasTrackId: "",
 };
 const bgPatternCatalog: {
   id: NonNullable<DesignDecor["bgPattern"]>;

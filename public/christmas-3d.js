@@ -65,9 +65,10 @@
     sparkles: [],
     cursorDust: [],
     musicNotes: [],
-    santa: { x: -280, speed: 2.2, yBase: 58 },
+    santa: { x: -280, speed: 2.0, yBase: 24 },
     heroCanvas: null,
     heroCtx: null,
+    heroSize: { w: 0, h: 0, visible: true },
     widgetPairs: [],
     treeSprites: { light: null, dark: null },
     music: { ctx: null, playing: false, songIdx: 0, noteIdx: 0, timer: 0, libNoteTimer: 0 }
@@ -773,7 +774,7 @@
     ctx.restore();
 
     const groundY = h - 30;
-    ctx.fillStyle = isLight ? 'rgba(232,220,200,0.72)' : 'rgba(205,222,238,0.10)';
+    ctx.fillStyle = isLight ? 'rgba(232,220,200,0.72)' : 'rgba(130,158,184,0.10)';
     ctx.beginPath();
     ctx.moveTo(0, h);
     ctx.quadraticCurveTo(w * 0.28 + bgShift, groundY - 28, w * 0.56 + bgShift, groundY - 10);
@@ -784,8 +785,8 @@
     drawCozyCottage(ctx, w * 0.83 + bgShift, groundY, Math.min(0.84, w / 285), t, isLight);
 
     const bankGrad = ctx.createLinearGradient(0, groundY - 8, 0, h);
-    bankGrad.addColorStop(0, isLight ? 'rgba(255,253,249,0.92)' : 'rgba(224,236,246,0.16)');
-    bankGrad.addColorStop(1, isLight ? 'rgba(236,226,210,0.95)' : 'rgba(18,22,20,0.45)');
+    bankGrad.addColorStop(0, isLight ? 'rgba(255,253,249,0.92)' : 'rgba(148,176,204,0.14)');
+    bankGrad.addColorStop(1, isLight ? 'rgba(236,226,210,0.95)' : 'rgba(14,20,17,0.86)');
     ctx.fillStyle = bankGrad;
     ctx.beginPath(); ctx.moveTo(0, h); ctx.quadraticCurveTo(w * 0.5, groundY - 14, w, groundY + 4); ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
 
@@ -858,7 +859,7 @@
         stageBox.insertBefore(wc, stageBox.firstChild);
       }
       const wctx = wc.getContext('2d');
-      if (wctx) st.widgetPairs.push({ canvas: wc, ctx: wctx });
+      if (wctx) st.widgetPairs.push({ canvas: wc, ctx: wctx, w: 0, h: 0, visible: true });
     });
 
     document.querySelectorAll('.season-stage-widget .season-stage-badge').forEach(badge => {
@@ -869,13 +870,39 @@
       }
     });
     updateTreeBadge();
+    observeVisibility();
     resizeCanvases();
   }
 
+  let io = null;
+  function observeVisibility() {
+    if (io) { try { io.disconnect(); } catch {} io = null; }
+    if (typeof IntersectionObserver !== 'function') return;
+    io = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (st.heroCanvas && entry.target === st.heroCanvas.parentElement) {
+          st.heroSize.visible = entry.isIntersecting;
+        }
+        for (const pair of st.widgetPairs) {
+          if (entry.target === pair.canvas.parentElement) {
+            pair.visible = entry.isIntersecting;
+          }
+        }
+      }
+    }, { rootMargin: '60px 0px' });
+    if (st.heroCanvas?.parentElement) io.observe(st.heroCanvas.parentElement);
+    for (const pair of st.widgetPairs) {
+      if (pair.canvas.parentElement) io.observe(pair.canvas.parentElement);
+    }
+  }
+
   function resizeCanvases() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // Cap DPR at 1.5 to cut GPU fill-rate by ~44% on Retina screens while staying crisp
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     if (st.heroCanvas && st.heroCtx && st.heroCanvas.parentElement) {
       const r = st.heroCanvas.parentElement.getBoundingClientRect();
+      st.heroSize.w = r.width;
+      st.heroSize.h = r.height;
       if (r.width > 40 && r.height > 40) {
         st.heroCanvas.width = Math.round(r.width * dpr);
         st.heroCanvas.height = Math.round(r.height * dpr);
@@ -885,6 +912,8 @@
     for (const pair of st.widgetPairs) {
       if (!pair.canvas.parentElement) continue;
       const r = pair.canvas.parentElement.getBoundingClientRect();
+      pair.w = r.width;
+      pair.h = r.height;
       if (r.width > 40 && r.height > 40) {
         pair.canvas.width = Math.round(r.width * dpr);
         pair.canvas.height = Math.round(r.height * dpr);
@@ -895,15 +924,16 @@
 
   let scrollPauseUntil = 0;
   window.addEventListener('scroll', () => {
-    if (window.innerWidth <= 767) scrollPauseUntil = performance.now() + 140;
+    // Pause canvas repaints during active scroll on BOTH Desktop and Mobile for silky 60 FPS scrolling
+    scrollPauseUntil = performance.now() + 130;
   }, { passive: true });
 
   function loop(now) {
     if (!isChristmasActive()) { st.raf = 0; return; }
     st.raf = requestAnimationFrame(loop);
     if (document.hidden || document.querySelector('#reader[open]')) return;
-    if (now < scrollPauseUntil) return; // Pause canvas paint while finger-scrolling on mobile
-    const minFrameMs = window.innerWidth <= 767 ? 50 : 32; // 20 FPS on phone, 30 FPS on desktop
+    if (now < scrollPauseUntil) return;
+    const minFrameMs = window.innerWidth <= 767 ? 56 : 42; // 18 FPS mobile, 24 FPS desktop — smooth & cool GPU
     if (now - st.lastFrame < minFrameMs) return;
     st.lastFrame = now;
 
@@ -919,12 +949,10 @@
       if (mn.life <= 0) st.musicNotes.splice(i, 1);
     }
 
-    if (st.heroCanvas && st.heroCtx && st.heroCanvas.parentElement) {
-      const rect = st.heroCanvas.parentElement.getBoundingClientRect();
-      const hw = rect.width;
-      const hh = rect.height;
-      if (hw > 40 && hh > 40 && rect.bottom > 0 && rect.top < window.innerHeight) {
-        if (Math.abs(st.heroCanvas.width / Math.min(window.devicePixelRatio || 1, 2) - hw) > 6) resizeCanvases();
+    if (st.heroCanvas && st.heroCtx && st.heroCanvas.isConnected && st.heroSize.visible) {
+      const hw = st.heroSize.w;
+      const hh = st.heroSize.h;
+      if (hw > 40 && hh > 40) {
         const ctx = st.heroCtx;
         ctx.clearRect(0, 0, hw, hh);
 
@@ -946,7 +974,7 @@
 
         st.santa.x += st.santa.speed;
         if (st.santa.x > hw + 220) st.santa.x = -280;
-        const santaScale = hw < 520 ? 0.65 : 0.88;
+        const santaScale = hw < 520 ? 0.58 : 0.72;
         ctx.save();
         ctx.translate(st.santa.x, st.santa.yBase);
         ctx.scale(santaScale, santaScale);
@@ -955,15 +983,6 @@
 
         const treeScale = hw < 520 ? 0.58 : Math.min(0.86, Math.max(0.68, hh / 410));
         drawRealisticChristmasTree(ctx, hw - (hw < 520 ? 64 : 92), hh - 18, treeScale, t, tiltX, light);
-
-        for (let i = st.cursorDust.length - 1; i >= 0; i--) {
-          const cd = st.cursorDust[i];
-          cd.x += cd.vx; cd.y += cd.vy; cd.life -= 0.032;
-          if (cd.life <= 0) { st.cursorDust.splice(i, 1); continue; }
-          ctx.globalAlpha = cd.life * 0.82; ctx.fillStyle = '#ffe599';
-          ctx.beginPath(); ctx.arc(cd.x, cd.y, cd.r * cd.life, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.globalAlpha = 1;
 
         for (let i = st.sparkles.length - 1; i >= 0; i--) {
           const sp = st.sparkles[i];
@@ -977,17 +996,10 @@
     }
 
     for (const pair of st.widgetPairs) {
-      if (!pair.canvas.parentElement) continue;
-      const wRect = pair.canvas.parentElement.getBoundingClientRect();
-      const ww = wRect.width;
-      const wh = wRect.height;
-      if (ww > 40 && wh > 40 && wRect.bottom > 0 && wRect.top < window.innerHeight) {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        if (Math.abs(pair.canvas.width / dpr - ww) > 6 || Math.abs(pair.canvas.height / dpr - wh) > 6) {
-          pair.canvas.width = Math.round(ww * dpr);
-          pair.canvas.height = Math.round(wh * dpr);
-          pair.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        }
+      if (!pair.canvas.isConnected || !pair.visible) continue;
+      const ww = pair.w;
+      const wh = pair.h;
+      if (ww > 40 && wh > 40) {
         pair.ctx.clearRect(0, 0, ww, wh);
         drawWidgetVillage(pair.ctx, ww, wh, t, tiltX, light);
       }
@@ -1005,26 +1017,20 @@
     if (!st.raf) st.raf = requestAnimationFrame(loop);
   }
 
+  let resizeTimer = 0;
   window.addEventListener('resize', () => {
     if (!isChristmasActive()) return;
-    const isPhone = window.innerWidth <= 767;
-    if ((isPhone && st.heroCanvas) || (!isPhone && !st.heroCanvas)) mountCanvases();
-    else resizeCanvases();
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      const isPhone = window.innerWidth <= 767;
+      if ((isPhone && st.heroCanvas) || (!isPhone && !st.heroCanvas)) mountCanvases();
+      else resizeCanvases();
+    }, 100);
   }, { passive: true });
   window.addEventListener('pointermove', e => {
     if (!isChristmasActive()) return;
     st.mouseX = e.clientX / Math.max(1, window.innerWidth);
     st.mouseY = e.clientY / Math.max(1, window.innerHeight);
-    if (st.heroCanvas && st.heroCanvas.parentElement && Math.random() < 0.32) {
-      const hr = st.heroCanvas.parentElement.getBoundingClientRect();
-      if (e.clientX >= hr.left && e.clientX <= hr.right && e.clientY >= hr.top && e.clientY <= hr.bottom) {
-        st.cursorDust.push({
-          x: e.clientX - hr.left, y: e.clientY - hr.top,
-          vx: (Math.random() - 0.5) * 0.6, vy: -0.35 - Math.random() * 0.45,
-          life: 1, r: 1.4 + Math.random() * 2.0
-        });
-      }
-    }
   }, { passive: true });
 
   window.LowfChristmas3D = { sync, toggleTreeMusic, triggerGiftSurprise, updateTreeBadge, stopMusicBox };
