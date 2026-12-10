@@ -926,6 +926,7 @@
     }
 
     let started = false;
+    const speakRequestedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
     utterance.onstart = () => {
       if (token !== generation || current !== utterance) return;
       started = true;
@@ -961,6 +962,21 @@
       if (token !== generation || current !== utterance) return;
       clearSpeechTimers();
       current = null;
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const elapsed = now - speakRequestedAt;
+      // Ghost-onend guard: if an uninstalled/blocked OS voice exits in <350ms without ever firing onstart,
+      // DO NOT speed-run through chunks and flip pages silently!
+      if (!started && elapsed < 350 && chunk.text.length > 15) {
+        if (!retriedDefaultVoice && settings.voice) {
+          try { synth.cancel(); } catch {}
+          pauseTimer = setTimeout(() => speakNextBrowser(token, true), 60);
+          return;
+        }
+        stop({ quiet: true });
+        message = 'Giọng AI đang hết lượt miễn phí hôm nay và thiết bị này chưa bật được giọng đọc dự phòng. Hãy gắn FPT.AI / Azure Speech key hoặc tải gói giọng tiếng Việt (Linh) trong cài đặt máy.';
+        announce();
+        return;
+      }
       const delay = settings.isSample ? 0 : naturalPauseMs(chunk, persona);
       index++;
       announce();
