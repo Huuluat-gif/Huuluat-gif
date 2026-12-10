@@ -1988,7 +1988,7 @@ function renderPdfSmartBar(){
   <button type="button" class="pdf-smart-btn" data-action="pdf-zoom" data-delta="0.15" aria-label="Phóng to PDF">🔍+</button>`;
 }
 async function renderChapter(turnDir=0){
- window.LowfSpeech?.stop();
+ window.LowfSpeech?.onPageLoading?.();
  const r=state.reader;if(!r)return;
  const b=r.localBook||book(r.bookId);if(!b?.chapters?.length)return;
  let c=b.chapters[r.chapter];
@@ -2068,7 +2068,7 @@ async function openLocalPDF(id){
  $('#readerTitle').textContent=file.name;$('#readerSubtitle').textContent='PDF / Scan cá nhân · tự lọc giấy & vừa trọn 1 trang';$('#readerSource').hidden=true;$('#chapterSelect').disabled=true;$('#chapterSelect').innerHTML='<option>Đang tối ưu PDF…</option>';$('#reader').showModal();startReaderClock();renderPlayer();updateThemeButtons();await renderPDF();heartbeat()
 }
 async function renderPDF(turnDir=0){
- const r=state.reader;if(!r||state.pdfBusy)return;state.pdfBusy=true;r.ready=false;window.LowfSpeech?.stop();window.dispatchEvent(new Event('lowf:readerloading'));
+ const r=state.reader;if(!r||state.pdfBusy)return;state.pdfBusy=true;r.ready=false;window.LowfSpeech?.onPageLoading?.();window.dispatchEvent(new Event('lowf:readerloading'));
  const firstOpen=!r.pages||r.pages<=1;
  if(firstOpen){$('#readerTextStage').hidden=false;$('#pdfPageStage').hidden=true;$('#pdfTextLayer').replaceChildren();$('#readerBody').hidden=false;$('#readerBody').innerHTML='<p class="notice">Đang mở và tự động tối ưu trang sách vừa khung…</p>';$('#pdfCanvas').hidden=true;}
  $$('[data-action="prev-page"],[data-action="next-page"]').forEach(e=>e.disabled=true);
@@ -2544,7 +2544,7 @@ document.addEventListener('visibilitychange',()=>{document.body.classList.toggle
 window.addEventListener('pagehide',()=>{if(state.user&&wasActive)navigator.sendBeacon('/api/reading',new Blob([JSON.stringify({active:false,source:readerActive()?'reader':'audio',sessionId:readingSession})],{type:'application/json'}))});
 setInterval(()=>heartbeat(),15000);setInterval(()=>{if(state.view==='community'&&document.visibilityState!=='hidden')loadCommunity()},30000);
 let lastFocusRefresh=0;window.addEventListener('focus',()=>{if(state.user&&!$('#modal').open&&Date.now()-lastFocusRefresh>45000){lastFocusRefresh=Date.now();refreshMe().then(()=>{if(state.view==='profile')renderMain()}).catch(()=>{})}});
-window.LowfReaderBridge=Object.freeze({getContext:()=>{const r=state.reader,b=r?.bookId?book(r.bookId):null;return {open:$('#reader').open,ready:!!r?.ready,bookId:r?.bookId||(r?.type==='local'?'local:'+r.id:''),chapter:r?.chapter||0,page:r?.page||1,type:r?.type||'',title:r?.title||'',language:b?.language||'vi',user:state.user,text:r?.type==='chapters'?[b?.chapters?.[r.chapter]?.title,...(b?.chapters?.[r.chapter]?.paragraphs||[])].filter(Boolean).join('\n\n'):r?.pdfText||''}},requestAuth:()=>auth(),api,toast});
+window.LowfReaderBridge=Object.freeze({getContext:()=>{const r=state.reader,b=r?.bookId?(r.localBook||book(r.bookId)):null;const visibleChapterText=r?.type==='chapters'?[...$$('#readerBody h2, #readerBody p')].map(el=>el.textContent?.trim()).filter(Boolean).join('\n\n'):'';return {open:$('#reader').open,ready:!!r?.ready,bookId:r?.bookId||(r?.type==='local'?'local:'+r.id:''),chapter:r?.chapter||0,page:r?.page||1,type:r?.type||'',title:r?.title||'',language:b?.language||'vi',user:state.user,text:r?.type==='chapters'?(visibleChapterText||[b?.chapters?.[r.chapter]?.title,...(b?.chapters?.[r.chapter]?.paragraphs||[])].filter(Boolean).join('\n\n')):r?.pdfText||''}},nextPage:async()=>{const r=state.reader;if(!r||!$('#reader').open)return 'end';if(r.type!=='chapters'){if((r.pageEnd||r.page)>=r.pages)return 'end';await changePage(1);return 'turned';}const b=r.localBook||book(r.bookId);const atEnd=r.chapter>=(b?.chapters?.length||1)-1&&(r.subPage||0)>=(r.subTotal||1)-1;if(atEnd)return 'end';await changePage(1);return 'turned';},requestAuth:()=>auth(),api,toast});
 window.addEventListener('lowf:speech-state',e=>{const speaking=e.detail?.status==='playing',duck=e.detail?.duckAmbient!==false;if(speaking){if(!duck&&isAudioPlaying()){audio.pause();BookMedia.pause();renderPlayer()}else{const low=Math.max(0.05,state.volume*0.18);audio.volume=low;BookMedia.setVolume(low)}}else{audio.volume=state.volume;BookMedia.setVolume(state.volume)}});
 let _wasScrolled=false;window.addEventListener('scroll',()=>{const next=window.scrollY>36;if(next!==_wasScrolled){_wasScrolled=next;document.body.classList.toggle('is-scrolled',next)}},{passive:true});
 state.font=Math.min(30,Math.max(16,Number(preferences().font)||20));renderUser();renderPlayer();renderCartCount();bootstrap();

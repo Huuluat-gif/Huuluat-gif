@@ -193,6 +193,53 @@
     });
   }
   function metadata(record) { return { id: record.id, name: record.name, size: record.size, added: record.added, kind: record.kind || 'pdf', chapterCount: Array.isArray(record.chapters) ? record.chapters.length : 0 }; }
+  function extractCleanPdfText(items) {
+    if (!Array.isArray(items) || !items.length) return '';
+    // Geometric PDF text assembler: joins kerning/diacritic fragments ("ngư"+"ời" -> "người")
+    // without inserting broken spaces, and preserves true paragraph breaks cleanly for natural TTS!
+    let out = '';
+    let prevX = null, prevY = null, prevEndX = null, prevH = 12;
+    for (const item of items) {
+      const str = typeof item.str === 'string' ? item.str : '';
+      if (!str && !item.hasEOL) continue;
+      const tr = Array.isArray(item.transform) ? item.transform : [12, 0, 0, 12, 0, 0];
+      const x = Number(tr[4]) || 0;
+      const y = Number(tr[5]) || 0;
+      const h = Math.max(6, Math.abs(Number(tr[3]) || Number(tr[0]) || prevH));
+      const w = Math.max(0, Number(item.width) || 0);
+
+      if (prevY !== null) {
+        const dy = Math.abs(y - prevY);
+        if (dy > h * 0.65) {
+          // New visual line
+          if (dy > h * 1.55) {
+            out = out.replace(/[ \t]+$/, '') + '\n\n';
+          } else if (out.endsWith('-')) {
+            out = out.slice(0, -1); // Rejoin hyphenated word across line wrap
+          } else if (out && !/\s$/.test(out)) {
+            out += ' ';
+          }
+        } else if (prevEndX !== null) {
+          const gap = x - prevEndX;
+          // Only insert space when horizontal gap is a real word space (> 18% of font size)
+          if (gap > h * 0.18 && out && !/\s$/.test(out) && str && !/^\s/.test(str)) {
+            out += ' ';
+          }
+        }
+      }
+      out += str;
+      prevX = x;
+      prevY = y;
+      prevEndX = x + w;
+      prevH = h;
+    }
+    return out
+      .replace(/\r\n?/g, '\n')
+      .replace(/[ \t]{2,}/g, ' ')
+      .replace(/\s+([,.;:!?])/g, '$1')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
   function cleanParagraphs(rawText) {
     const normalized = String(rawText || '')
       .replace(/\r\n?/g, '\n')
@@ -628,9 +675,9 @@
     try {
       const content = await pdfPage.getTextContent();
       if (epoch !== renderEpoch) throw cancelled();
-      const rawJoined = content.items.map(item => (item.str || '') + (item.hasEOL ? '\n' : ' ')).join('');
-      text = rawJoined.replace(/\s+/g, ' ').trim();
+      const rawJoined = extractCleanPdfText(content.items);
       paragraphs = cleanParagraphs(rawJoined);
+      text = paragraphs.join('\n\n').trim();
       if (textLayer) {
         textLayer.replaceChildren();
         if (text.length >= 28 && !isSpread) {

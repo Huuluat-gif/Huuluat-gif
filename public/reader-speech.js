@@ -9,7 +9,7 @@
   const browserSupported = !!synth && typeof window.SpeechSynthesisUtterance === 'function';
   const panels = new Set();
   const instances = new WeakMap();
-  const TTS_CACHE_NAME = 'lowf-tts-v1';
+  const TTS_CACHE_NAME = 'lowf-tts-v2';
 
   const PERSONAS = [
     {
@@ -119,10 +119,13 @@
   let chunks = [];
   let index = 0;
   let settings = null;
-  let activeElement = null;
+  let activeElements = [];
+  let activePanel = null;
+  let autoTurning = false;
+  let autoSkipCount = 0;
   let message = 'Chọn một giọng Podcast kể chuyện rồi bấm Nghe chương này.';
 
-  let prefs = { persona: 'minh-quan', rate: 1, voiceURI: '', duckAmbient: true };
+  let prefs = { persona: 'minh-quan', rate: 1, voiceURI: '', duckAmbient: true, autoTurn: true };
   try {
     const saved = JSON.parse(localStorage.getItem('lowf.reader.speech') || '{}');
     if (PERSONAS.some(p => p.id === saved.persona)) prefs.persona = saved.persona;
@@ -130,6 +133,7 @@
     if (Number.isFinite(saved.rate)) prefs.rate = Math.max(0.75, Math.min(1.45, Number(saved.rate)));
     if (typeof saved.voiceURI === 'string') prefs.voiceURI = saved.voiceURI;
     if (typeof saved.duckAmbient === 'boolean') prefs.duckAmbient = saved.duckAmbient;
+    if (typeof saved.autoTurn === 'boolean') prefs.autoTurn = saved.autoTurn;
   } catch {}
 
   const persist = () => {
@@ -143,19 +147,28 @@
   const personaById = id => PERSONAS.find(p => p.id === id) || PERSONAS[0];
   const isSupported = () => neuralStatus.available || browserSupported;
 
+  let probePromise = null;
   async function probeNeuralTTS() {
-    if (neuralStatus.checked) return neuralStatus;
-    neuralStatus.checked = true;
-    try {
-      const res = await fetch('/api/tts', { credentials: 'same-origin' });
-      if (res.ok) {
-        const j = await res.json();
-        neuralStatus = { checked: true, available: !!j.available, provider: j.provider || 'browser' };
+    if (neuralStatus.checked && neuralStatus.available) return neuralStatus;
+    if (probePromise) return probePromise;
+    probePromise = (async () => {
+      try {
+        const res = await fetch('/api/tts', { credentials: 'same-origin' });
+        if (res.ok) {
+          const j = await res.json();
+          neuralStatus = { checked: true, available: !!j.available, provider: j.provider || 'browser' };
+        } else {
+          neuralStatus.checked = true;
+        }
+      } catch {
+        neuralStatus.checked = true;
       }
-    } catch {}
-    for (const panel of panels) renderVoices(panel);
-    announce();
-    return neuralStatus;
+      probePromise = null;
+      for (const panel of panels) renderVoices(panel);
+      announce();
+      return neuralStatus;
+    })();
+    return probePromise;
   }
 
   function normalizedName(voice) {
@@ -229,29 +242,30 @@
   }
 
   function clearHighlight() {
-    if (activeElement) {
-      activeElement.classList.remove('reader-speaking-active');
-      activeElement = null;
+    for (const el of activeElements) {
+      if (el && el.isConnected) el.classList.remove('reader-speaking-active');
     }
+    activeElements = [];
     document.querySelectorAll('#readerBody .reader-speaking-active').forEach(el => el.classList.remove('reader-speaking-active'));
   }
 
   function highlightChunk(chunk) {
-    if (!chunk || !chunk.element || !chunk.element.isConnected) {
+    const els = (chunk?.elements?.length ? chunk.elements : chunk?.element ? [chunk.element] : []).filter(el => el && el.isConnected);
+    if (!els.length) {
       clearHighlight();
       return;
     }
-    if (activeElement === chunk.element) return;
+    if (activeElements.length === els.length && activeElements.every((el, i) => el === els[i])) return;
     clearHighlight();
-    activeElement = chunk.element;
-    activeElement.classList.add('reader-speaking-active');
+    activeElements = els;
+    for (const el of els) el.classList.add('reader-speaking-active');
     try {
       const scrollHost = document.getElementById('readerScroll');
       if (scrollHost) {
         const hostRect = scrollHost.getBoundingClientRect();
-        const elRect = activeElement.getBoundingClientRect();
+        const elRect = els[0].getBoundingClientRect();
         if (elRect.top < hostRect.top + 48 || elRect.bottom > hostRect.bottom - 64) {
-          activeElement.scrollIntoView({
+          els[0].scrollIntoView({
             behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
             block: 'center'
           });
@@ -261,9 +275,9 @@
   }
 
   // Rhythmic Podcast Phrasing:
-  // - For Neural AI TTS: groups 2-3 sentences (~380 chars) so the AI delivers natural multi-sentence storytelling cadence.
-  // - For Browser Fallback: splits gracefully at clauses (, ; : — …) to insert human breathing rests instead of flat robot droning.
-  function segmentSentences(text, language, forNeural) {
+  // - For Neural AI TTS: fast-start chunk #0 (~220 chars), rich continuous storytelling chunks #1+ (~780 chars = ~50s speech per call!)
+  // - For Browser Fallback: keeps complete sentences intact without choppy comma pauses.
+  function segmentSentences(text, language, forNeural, firstLimit = 220, nextLimit = 780) {
     const normalized = plain(text).replace(/\r\n?/g, '\n');
     if (!normalized) return [];
     let raw;
@@ -279,11 +293,10 @@
       for (const s of raw) {
         const t = s.trim();
         if (!t) continue;
-        // Fast-start first chunk (~160 chars -> plays in ~1.5s!), longer follow-up chunks (~560 chars -> 60% fewer API calls!)
-        const limit = grouped.length === 0 ? 165 : 560;
+        const limit = grouped.length === 0 ? firstLimit : nextLimit;
         if (buf && buf.length + t.length + 1 > limit) {
           grouped.push(buf);
-          buf = t.slice(0, 680);
+          buf = t.slice(0, 1100);
         } else {
           buf += (buf ? ' ' : '') + t;
         }
@@ -333,16 +346,53 @@
     const result = [];
 
     if (readerOpen && readerBody && !readerBody.hidden && context.type === 'chapters') {
-      const blocks = [...readerBody.querySelectorAll('h2, p')];
+      const blocks = [...readerBody.querySelectorAll('h2, p')].filter(el => !el.closest('.leaf-end-ornament,.page-loading,.scroll-chapter-next'));
+      if (forNeural && blocks.length) {
+        // Group consecutive short paragraphs into cohesive Podcast storytelling passages!
+        let bufText = '';
+        let bufEls = [];
+        const flush = () => {
+          if (!bufText.trim()) return;
+          result.push({
+            text: bufText.trim(),
+            element: bufEls[0] || null,
+            elements: [...bufEls],
+            isHeading: bufEls.length === 1 && bufEls[0]?.tagName === 'H2',
+            isDialogue: /^[“"‘'—\-–]/.test(bufText.trim()),
+            isParagraphEnd: true
+          });
+          bufText = '';
+          bufEls = [];
+        };
+        for (const el of blocks) {
+          const t = plain(el.textContent);
+          if (!t) continue;
+          const limit = result.length === 0 ? 220 : 780;
+          if (t.length > limit) {
+            flush();
+            const subParts = segmentSentences(t, context.language, true, limit, 780);
+            for (const sp of subParts) {
+              result.push({ text: sp, element: el, elements: [el], isHeading: el.tagName === 'H2', isDialogue: /^[“"‘'—\-–]/.test(sp), isParagraphEnd: true });
+            }
+            continue;
+          }
+          if (bufText && bufText.length + t.length + 2 > limit) flush();
+          bufText += (bufText ? ' ' : '') + t;
+          bufEls.push(el);
+        }
+        flush();
+        if (result.length) return result;
+      }
       for (const el of blocks) {
         const text = plain(el.textContent);
         if (!text) continue;
         const isHeading = el.tagName === 'H2';
-        const parts = segmentSentences(text, context.language, forNeural);
+        const parts = segmentSentences(text, context.language, false);
         parts.forEach((part, idx) => {
           result.push({
             text: part,
             element: el,
+            elements: [el],
             isHeading,
             isDialogue: /^[“"‘'—\-–]/.test(part),
             isParagraphEnd: idx === parts.length - 1
@@ -352,13 +402,30 @@
       if (result.length) return result;
     }
 
-    const paragraphs = plain(context.text).split(/\n{2,}/u);
-    paragraphs.forEach((para, pIdx) => {
-      const parts = segmentSentences(para, context.language, forNeural);
+    if (forNeural) {
+      const fullClean = plain(context.text).replace(/\n{2,}/g, ' ');
+      const parts = segmentSentences(fullClean, context.language, true, 220, 780);
       parts.forEach((part, idx) => {
         result.push({
           text: part,
           element: null,
+          elements: [],
+          isHeading: idx === 0 && part.length < 90,
+          isDialogue: /^[“"‘'—\-–]/.test(part),
+          isParagraphEnd: true
+        });
+      });
+      return result;
+    }
+
+    const paragraphs = plain(context.text).split(/\n{2,}/u);
+    paragraphs.forEach((para, pIdx) => {
+      const parts = segmentSentences(para, context.language, false);
+      parts.forEach((part, idx) => {
+        result.push({
+          text: part,
+          element: null,
+          elements: [],
           isHeading: pIdx === 0 && parts.length === 1 && part.length < 100,
           isDialogue: /^[“"‘'—\-–]/.test(part),
           isParagraphEnd: idx === parts.length - 1
@@ -428,6 +495,7 @@
       try { audioEl.pause(); audioEl.removeAttribute('src'); audioEl.load(); } catch {}
       audioEl.onended = null;
       audioEl.onerror = null;
+      audioEl.ontimeupdate = null;
     }
     if (currentBlobUrl) {
       try { URL.revokeObjectURL(currentBlobUrl); } catch {}
@@ -436,7 +504,7 @@
     audioPrefetch.clear();
   }
 
-  function stop({ quiet = false } = {}) {
+  function stop({ quiet = false, preserveAutoTurn = false } = {}) {
     generation++;
     clearTimeout(pauseTimer);
     pauseTimer = null;
@@ -446,6 +514,10 @@
     index = 0;
     settings = null;
     previewingId = '';
+    if (!preserveAutoTurn) {
+      autoTurning = false;
+      autoSkipCount = 0;
+    }
     status = 'idle';
     clearHighlight();
     if (browserSupported) {
@@ -455,15 +527,44 @@
     announce();
   }
 
-  function finish(token) {
+  function onPageLoading() {
+    if (autoTurning) {
+      // Page is turning automatically because speech finished the previous page: pause audio cleanly but keep autoTurning armed!
+      stop({ quiet: true, preserveAutoTurn: true });
+      message = '🔄 Đang tự động lật sang trang tiếp theo…';
+      announce();
+      return;
+    }
+    if (status !== 'idle') stop({ quiet: true });
+  }
+
+  async function finish(token) {
     if (token !== generation) return;
+    const wasSample = !!settings?.isSample;
     clearTimeout(pauseTimer);
     current = null;
     releaseAudio();
     previewingId = '';
-    status = 'idle';
     clearHighlight();
-    message = settings?.isSample ? 'Đã phát xong câu nghe thử. Bấm Nghe chương này để đọc toàn trang.' : 'Đã đọc trọn vẹn nội dung chương này.';
+
+    // Auto page-turn when finishing a page/chapter hands-free!
+    if (!wasSample && prefs.autoTurn && activePanel && typeof window.LowfReaderBridge?.nextPage === 'function') {
+      autoTurning = true;
+      autoSkipCount = 0;
+      status = 'playing';
+      message = '🔄 Đọc xong trang này — đang tự động lật sang trang tiếp theo…';
+      announce();
+      try {
+        const res = await window.LowfReaderBridge.nextPage();
+        if (res === 'turned') return; // lowf:readerchange will resume reading the new page automatically!
+      } catch {}
+      autoTurning = false;
+    }
+
+    status = 'idle';
+    message = wasSample
+      ? 'Đã phát xong câu nghe thử. Bấm Nghe để đọc toàn trang.'
+      : '🎉 Đã đọc trọn vẹn nội dung cuốn sách này.';
     chunks = [];
     index = 0;
     settings = null;
@@ -556,14 +657,6 @@
       updateMediaSession(persona);
     }
 
-    // 2-chunk parallel lookahead prefetch for zero-gap podcast flow!
-    if (index + 1 < chunks.length) {
-      getOrPrefetchAudio(index + 1, persona.id, settings.language)?.catch(() => {});
-    }
-    if (index + 2 < chunks.length && !settings.isSample) {
-      getOrPrefetchAudio(index + 2, persona.id, settings.language)?.catch(() => {});
-    }
-
     try {
       const blob = await getOrPrefetchAudio(index, persona.id, settings.language);
       if (token !== generation || status !== 'playing') return;
@@ -576,9 +669,28 @@
       audioEl.src = currentBlobUrl;
       audioEl.playbackRate = Math.max(0.75, Math.min(1.5, settings.rate));
       audioEl.volume = persona?.volume ?? 1;
+
+      // Zero-burst smart prefetch: only prefetch next chunk once current audio passes 25% playback!
+      // Prevents simultaneous burst 429 limits on Google AI Studio Free Tier while keeping 0ms gap between passages.
+      let prefetchedNext = false;
+      const triggerPrefetch = () => {
+        if (prefetchedNext || token !== generation || status !== 'playing') return;
+        if (index + 1 < chunks.length && !settings.isSample) {
+          prefetchedNext = true;
+          getOrPrefetchAudio(index + 1, persona.id, settings.language)?.catch(() => {});
+        }
+      };
+      audioEl.ontimeupdate = () => {
+        if (prefetchedNext || !audioEl) return;
+        const dur = audioEl.duration;
+        if (Number.isFinite(dur) && dur > 0 && (dur < 5 || audioEl.currentTime / dur >= 0.25)) {
+          triggerPrefetch();
+        }
+      };
       audioEl.onended = () => {
         if (token !== generation) return;
-        const delay = settings.isSample ? 0 : Math.round(naturalPauseMs(chunk, persona) * 0.65);
+        audioEl.ontimeupdate = null;
+        const delay = settings.isSample ? 0 : Math.round(naturalPauseMs(chunk, persona) * 0.55);
         index++;
         announce();
         if (status === 'playing') {
@@ -710,7 +822,7 @@
     return true;
   }
 
-  function previewPersona(personaId, panel) {
+  async function previewPersona(personaId, panel) {
     const persona = personaById(personaId);
     prefs.persona = persona.id;
     persist();
@@ -718,14 +830,17 @@
       stop();
       return;
     }
+    await probeNeuralTTS();
     const context = contextFor(panel);
     const isEn = base(context.language) === 'en';
     const sampleText = isEn ? persona.sampleEn : persona.sampleVi;
-    startChunks([{ text: sampleText, element: null, isHeading: false, isDialogue: false, isParagraphEnd: true }], isEn ? 'en-US' : 'vi-VN', persona, { isSample: true });
+    startChunks([{ text: sampleText, element: null, elements: [], isHeading: false, isDialogue: false, isParagraphEnd: true }], isEn ? 'en-US' : 'vi-VN', persona, { isSample: true });
   }
 
-  function toggle(panel) {
+  async function toggle(panel) {
+    activePanel = panel;
     if (status === 'playing' && !previewingId) {
+      autoTurning = false;
       status = 'paused';
       clearTimeout(pauseTimer);
       if (neuralStatus.available && audioEl) {
@@ -749,6 +864,9 @@
       announce();
       return;
     }
+    message = 'Đang kết nối giọng đọc Podcast AI…';
+    announce();
+    await probeNeuralTTS();
     const context = contextFor(panel);
     const built = buildChunks(context);
     startChunks(built, context.language, personaById(prefs.persona), { isSample: false });
@@ -835,6 +953,10 @@
           <input data-speech="rate" type="range" min="0.75" max="1.45" step="0.05" value="${prefs.rate}" aria-label="Tốc độ đọc thành tiếng">
         </label>
         <label class="speech-duck-toggle">
+          <input type="checkbox" data-speech="auto-turn" ${prefs.autoTurn ? 'checked' : ''}>
+          <span>🔄 Tự động lật trang &amp; đọc tiếp khi hết trang</span>
+        </label>
+        <label class="speech-duck-toggle">
           <input type="checkbox" data-speech="duck" ${prefs.duckAmbient ? 'checked' : ''}>
           <span>Giữ nhạc nền / tiếng mưa dịu nhỏ (18%) khi nghe sách</span>
         </label>
@@ -859,7 +981,7 @@
     const panel = {
       container, getContext,
       voices: q('voice'), rate: q('rate'), rateLabel: q('rate-label'),
-      duck: q('duck'), play: q('play'), stop: q('stop'),
+      autoTurn: q('auto-turn'), duck: q('duck'), play: q('play'), stop: q('stop'),
       status: q('status'), progress: q('progress'), help: q('help')
     };
 
@@ -906,13 +1028,15 @@
       panel.rateLabel.textContent = prefs.rate + '×';
       persist();
     };
+    const onAutoTurn = () => { prefs.autoTurn = panel.autoTurn.checked; persist(); };
     const onDuck = () => { prefs.duckAmbient = panel.duck.checked; persist(); announce(); };
-    const onPlay = () => toggle(panel);
+    const onPlay = () => { void toggle(panel); };
     const onStop = () => stop();
 
     container.addEventListener('click', onClick);
     panel.voices.addEventListener('change', onVoice);
     panel.rate.addEventListener('input', onRate);
+    panel.autoTurn.addEventListener('change', onAutoTurn);
     panel.duck.addEventListener('change', onDuck);
     panel.play.addEventListener('click', onPlay);
     panel.stop.addEventListener('click', onStop);
@@ -922,9 +1046,11 @@
       destroy() {
         panels.delete(panel);
         instances.delete(container);
+        if (activePanel === panel) activePanel = null;
         container.removeEventListener('click', onClick);
         panel.voices.removeEventListener('change', onVoice);
         panel.rate.removeEventListener('input', onRate);
+        panel.autoTurn.removeEventListener('change', onAutoTurn);
         panel.duck.removeEventListener('change', onDuck);
         panel.play.removeEventListener('click', onPlay);
         panel.stop.removeEventListener('click', onStop);
@@ -947,14 +1073,39 @@
   }
   void probeNeuralTTS();
 
+  window.addEventListener('lowf:readerchange', async () => {
+    if (!autoTurning || !activePanel) return;
+    const context = contextFor(activePanel);
+    if (!context.text || context.text.length < 12) {
+      // Auto-skip blank/cover/image-only PDF pages (up to 3 pages) so hands-free listening keeps flowing!
+      if (autoSkipCount < 3 && typeof window.LowfReaderBridge?.nextPage === 'function') {
+        autoSkipCount++;
+        const res = await window.LowfReaderBridge.nextPage().catch(() => 'end');
+        if (res === 'turned') return;
+      }
+      autoTurning = false;
+      status = 'idle';
+      message = 'Trang tiếp theo là trang ảnh không có chữ. Đã tạm dừng giọng đọc.';
+      announce();
+      return;
+    }
+    autoTurning = false;
+    autoSkipCount = 0;
+    const built = buildChunks(context);
+    if (built.length) {
+      startChunks(built, context.language, personaById(prefs.persona), { isSample: false });
+    }
+  });
+
   window.LowfSpeech = {
     mount,
     stop: () => stop(),
+    onPageLoading,
     speakWord(text, language = 'en') {
       const targetLang = language === 'en' ? 'en-US' : language === 'vi' ? 'vi-VN' : lang(language);
       const persona = personaById(prefs.persona);
       return startChunks(
-        [{ text: plain(text).slice(0, 500), element: null, isHeading: false, isDialogue: false, isParagraphEnd: true }],
+        [{ text: plain(text).slice(0, 500), element: null, elements: [], isHeading: false, isDialogue: false, isParagraphEnd: true }],
         targetLang,
         persona,
         { isSample: true }

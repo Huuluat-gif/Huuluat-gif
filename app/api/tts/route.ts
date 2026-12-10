@@ -17,8 +17,7 @@ const PODCAST_PERSONAS: Record<string, PodcastPersona> = {
     id: 'minh-quan',
     name: 'Minh Quân',
     geminiVoice: 'Charon',
-    geminiStyle:
-      'Đọc bằng giọng nam Việt Nam trầm ấm, truyền cảm, có nhịp điệu kể chuyện cuốn hút như kênh podcast review truyện và tiểu thuyết (nhấn nhá tự nhiên, ngắt nghỉ có hơi thở theo dấu câu, không đọc đều đều như máy)',
+    geminiStyle: 'Read aloud warmly and expressively like a Vietnamese storytelling podcast host',
     fptVoice: 'leminh',
     fptSpeed: '0',
     elevenVoiceId: process.env.ELEVENLABS_VOICE_MINH_QUAN || 'pNInz6obpgDQGcFmaJgB',
@@ -27,8 +26,7 @@ const PODCAST_PERSONAS: Record<string, PodcastPersona> = {
     id: 'thao-vy',
     name: 'Thảo Vy',
     geminiVoice: 'Aoede',
-    geminiStyle:
-      'Đọc bằng giọng nữ Việt Nam dịu dàng, ấm áp, ngọt ngào như host podcast tâm sự và sách chữa lành, nhả chữ tròn vành rõ chữ, có khoảng lặng tinh tế',
+    geminiStyle: 'Read aloud gently and warmly like a soothing Vietnamese healing-book podcast host',
     fptVoice: 'banmai',
     fptSpeed: '-0.5',
     elevenVoiceId: process.env.ELEVENLABS_VOICE_THAO_VY || 'EXAVITQu4vr4xnSDxMaL',
@@ -37,8 +35,7 @@ const PODCAST_PERSONAS: Record<string, PodcastPersona> = {
     id: 'bao-nam',
     name: 'Bảo Nam',
     geminiVoice: 'Fenrir',
-    geminiStyle:
-      'Đọc bằng giọng nam Việt Nam hào sảng, nội lực, giàu kịch tính như kể truyện tiên hiệp và tiểu thuyết sử thi, lên xuống ngữ điệu rõ ràng ở cao trào',
+    geminiStyle: 'Read aloud with rich dramatic emotion like an epic Vietnamese audiobook narrator',
     fptVoice: 'minhquang',
     fptSpeed: '0.5',
     elevenVoiceId: process.env.ELEVENLABS_VOICE_BAO_NAM || 'VR6AewLTigWG4xSOukaG',
@@ -47,8 +44,7 @@ const PODCAST_PERSONAS: Record<string, PodcastPersona> = {
     id: 'an-nhien',
     name: 'An Nhiên',
     geminiVoice: 'Leda',
-    geminiStyle:
-      'Đọc bằng giọng nữ Việt Nam thật nhẹ nhàng, chậm rãi, thư thái và bình yên như đọc sách trước giờ đi ngủ, có nhịp thở êm dịu',
+    geminiStyle: 'Read aloud softly, calmly, and unhurriedly like a peaceful bedtime Vietnamese audiobook',
     fptVoice: 'linhsan',
     fptSpeed: '-1',
     elevenVoiceId: process.env.ELEVENLABS_VOICE_AN_NHIEN || 'MF3mGyEYCl7XYWbV9V6O',
@@ -57,8 +53,7 @@ const PODCAST_PERSONAS: Record<string, PodcastPersona> = {
     id: 'ha-my',
     name: 'Hà My',
     geminiVoice: 'Kore',
-    geminiStyle:
-      'Đọc bằng giọng nữ Việt Nam trong trẻo, giàu cảm xúc, nhịp điệu tự nhiên như sách nói chuyên nghiệp',
+    geminiStyle: 'Read aloud clearly and expressively like a professional Vietnamese audiobook narrator',
     fptVoice: 'banmai',
     fptSpeed: '0',
     elevenVoiceId: process.env.ELEVENLABS_VOICE_THAO_VY || 'EXAVITQu4vr4xnSDxMaL',
@@ -67,8 +62,7 @@ const PODCAST_PERSONAS: Record<string, PodcastPersona> = {
     id: 'minh-khoi',
     name: 'Minh Khôi',
     geminiVoice: 'Orus',
-    geminiStyle:
-      'Đọc bằng giọng nam Việt Nam điềm tĩnh, sâu sắc, mạch lạc, phù hợp sách kinh tế và tư duy',
+    geminiStyle: 'Read aloud thoughtfully and steadily like a Vietnamese non-fiction podcast narrator',
     fptVoice: 'leminh',
     fptSpeed: '0',
     elevenVoiceId: process.env.ELEVENLABS_VOICE_MINH_QUAN || 'pNInz6obpgDQGcFmaJgB',
@@ -118,10 +112,11 @@ async function synthesizeGemini(text: string, persona: PodcastPersona, lang: str
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   const models = process.env.GEMINI_TTS_MODEL
     ? [process.env.GEMINI_TTS_MODEL.trim()]
-    : ['gemini-2.5-flash-preview-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts', 'gemini-2.5-flash-tts'];
+    : ['gemini-2.5-flash-preview-tts'];
+  // Official Gemini TTS director format: short crisp style cue followed by colon so the model NEVER reads the prompt aloud.
   const prompt = lang.startsWith('en')
-    ? `Read the following literary excerpt in a warm, natural audiobook podcast voice with expressive cadence and gentle pauses:\n\n${text}`
-    : `${persona.geminiStyle}. Chỉ đọc đúng nội dung đoạn văn sau, không thêm lời mở đầu hay bình luận:\n\n${text}`;
+    ? `Read aloud warmly in natural audiobook podcast cadence: ${text}`
+    : `${persona.geminiStyle}: ${text}`;
 
   const body = JSON.stringify({
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
@@ -135,9 +130,6 @@ async function synthesizeGemini(text: string, persona: PodcastPersona, lang: str
     },
   });
 
-  // Since May 2026, Google AI Studio keys also start with "AQ." (authorization keys
-  // bound to generativelanguage.googleapis.com), so ALWAYS call AI Studio first
-  // via x-goog-api-key, and only fall back to Vertex Express if AI Studio rejects auth.
   const bases = ['https://generativelanguage.googleapis.com/v1beta/models'];
   if (apiKey.startsWith('AQ.')) {
     bases.push('https://aiplatform.googleapis.com/v1/publishers/google/models');
@@ -149,39 +141,49 @@ async function synthesizeGemini(text: string, persona: PodcastPersona, lang: str
     let authRejected = false;
     for (const model of models) {
       const endpoint = `${base}/${encodeURIComponent(model)}:generateContent`;
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        body,
-      });
-      if (!res.ok) {
-        lastStatus = res.status;
-        lastDetail = (await res.text().catch(() => '')).slice(0, 220);
-        if (res.status === 404 || res.status === 429) continue;
-        if (res.status === 401 || res.status === 403) {
-          authRejected = true;
-          break;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body,
+        });
+        if (!res.ok) {
+          lastStatus = res.status;
+          lastDetail = (await res.text().catch(() => '')).slice(0, 220);
+          if (res.status === 429) {
+            if (attempt === 0) {
+              await new Promise((r) => setTimeout(r, 1500));
+              continue;
+            }
+            throw new HttpError(429, 'Gemini TTS đang bận (giới hạn tần suất miễn phí), thử lại sau giây lát.', 'TTS_RATE_LIMITED');
+          }
+          if (res.status === 404) break;
+          if (res.status === 401 || res.status === 403) {
+            authRejected = true;
+            break;
+          }
+          throw new HttpError(502, `Gemini TTS lỗi (${res.status}): ${lastDetail || 'request failed'}`);
         }
-        throw new HttpError(502, `Gemini TTS lỗi (${res.status}): ${lastDetail || 'request failed'}`);
+        const json = (await res.json()) as {
+          candidates?: Array<{
+            content?: { parts?: Array<{ inlineData?: { mimeType?: string; data?: string } }> };
+          }>;
+        };
+        const inline = json.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
+        if (!inline?.data) throw new HttpError(502, 'Gemini TTS chưa trả về dữ liệu âm thanh.');
+        const rawBytes = base64ToBytes(inline.data);
+        const mime = String(inline.mimeType || 'audio/L16;codec=pcm;rate=24000');
+        if (/pcm|l16/i.test(mime)) {
+          const rateMatch = mime.match(/rate=(\d+)/i);
+          const rate = rateMatch ? Number(rateMatch[1]) : 24000;
+          return { bytes: pcm16ToWav(rawBytes, rate), contentType: 'audio/wav' };
+        }
+        return { bytes: rawBytes, contentType: mime };
       }
-      const json = (await res.json()) as {
-        candidates?: Array<{
-          content?: { parts?: Array<{ inlineData?: { mimeType?: string; data?: string } }> };
-        }>;
-      };
-      const inline = json.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
-      if (!inline?.data) throw new HttpError(502, 'Gemini TTS chưa trả về dữ liệu âm thanh.');
-      const rawBytes = base64ToBytes(inline.data);
-      const mime = String(inline.mimeType || 'audio/L16;codec=pcm;rate=24000');
-      if (/pcm|l16/i.test(mime)) {
-        const rateMatch = mime.match(/rate=(\d+)/i);
-        const rate = rateMatch ? Number(rateMatch[1]) : 24000;
-        return { bytes: pcm16ToWav(rawBytes, rate), contentType: 'audio/wav' };
-      }
-      return { bytes: rawBytes, contentType: mime };
+      if (authRejected) break;
     }
     if (!authRejected) break;
   }
@@ -248,10 +250,10 @@ export const GET = route(async () => {
   );
 });
 
-async function ttsEdgeCacheKey(provider: string, personaId: string, lang: string, text: string): Promise<Request> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${provider}|${personaId}|${lang}|${text}`));
+async function ttsEdgeCacheKey(origin: string, provider: string, personaId: string, lang: string, text: string): Promise<Request> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`v2|${provider}|${personaId}|${lang}|${text}`));
   const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-  return new Request(`https://tts-cache.lowflibray.com/v1/${encodeURIComponent(personaId)}/${hex}.wav`, { method: 'GET' });
+  return new Request(`${origin}/__tts_cache/v2/${encodeURIComponent(personaId)}/${hex}.wav`, { method: 'GET' });
 }
 
 export const POST = route(async (request) => {
@@ -267,15 +269,16 @@ export const POST = route(async (request) => {
   };
   const text = String(body.text || '').replace(/\s+/g, ' ').trim();
   if (!text) throw new HttpError(400, 'Thiếu nội dung văn bản cần đọc.');
-  if (text.length > 750) throw new HttpError(400, 'Đoạn văn bản vượt quá giới hạn 750 ký tự mỗi nhịp.');
+  if (text.length > 1400) throw new HttpError(400, 'Đoạn văn bản vượt quá giới hạn 1400 ký tự mỗi nhịp.');
 
   const personaId = String(body.persona || 'minh-quan');
   const persona = PODCAST_PERSONAS[personaId] || PODCAST_PERSONAS['minh-quan'];
   const lang = String(body.language || 'vi-VN').toLowerCase();
 
-  // Shared Cloudflare Edge Cache: 2nd reader hears the same passage in <80ms with 0 AI quota!
+  // Shared Cloudflare Edge Cache on our own origin (awaited before return so Cloudflare persists it!)
+  const origin = new URL(request.url).origin;
   const edgeCache = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
-  const cacheReq = edgeCache ? await ttsEdgeCacheKey(provider, persona.id, lang, text) : null;
+  const cacheReq = edgeCache ? await ttsEdgeCacheKey(origin, provider, persona.id, lang, text) : null;
   if (edgeCache && cacheReq) {
     try {
       const hit = await edgeCache.match(cacheReq);
@@ -303,7 +306,7 @@ export const POST = route(async (request) => {
   });
 
   if (edgeCache && cacheReq && out.bytes.byteLength > 512) {
-    edgeCache.put(cacheReq, response.clone()).catch(() => {});
+    try { await edgeCache.put(cacheReq, response.clone()); } catch {}
   }
   return response;
 });

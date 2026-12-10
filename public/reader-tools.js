@@ -264,7 +264,7 @@
   panel.addEventListener('keydown',event=>{const tab=event.target.closest('[role=tab]');if(!tab||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();const tabs=$$('[role=tab]',panel),index=tabs.indexOf(tab),next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(index+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;setTab(tabs[next].dataset.readerTool);tabs[next].focus();});
   document.addEventListener('input',event=>{if(event.target.id==='translateText')translationLimit();if(event.target.classList.contains('reader-vocabulary-search'))renderWordList(event.target.closest('.reader-vocabulary-host'),event.target.value);});
   window.addEventListener('lowf:readerchange',readerChanged);
-  window.addEventListener('lowf:readerloading',()=>{context=bridge.getContext();setPenMode(false);setSelectionBarVisible(false);window.LowfSpeech?.stop();});
+  window.addEventListener('lowf:readerloading',()=>{context=bridge.getContext();setPenMode(false);setSelectionBarVisible(false);window.LowfSpeech?.onPageLoading?.();});
   window.addEventListener('lowf:readerclose',()=>{annotationEpoch++;lookupEpoch++;contextKey='';context=bridge.getContext();setSelectionBarVisible(false);setPenMode(false);hidePanel();window.LowfSpeech?.stop();});
   window.addEventListener('lowf:userchange',()=>{const next=uid();if(next===userKey)return;userKey=next;vocabularyEpoch++;wordLoading=false;wordsLoadedFor='';words=[];renderVocabulary();if(reader.open)readerChanged();if(vocabularyDialog.open)loadVocabulary();});
   vocabularyDialog.addEventListener('cancel',()=>window.LowfSpeech?.stop());
