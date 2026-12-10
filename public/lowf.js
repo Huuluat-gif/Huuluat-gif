@@ -1445,15 +1445,46 @@ function applyBootstrapData(data){
  state.commerce=data.commerce||{enabled:false};
  state.loaded=true;
 }
+const BOOT_CACHE_NAME='lowf-boot-v2',BOOT_CACHE_KEY='/__lowf_boot_catalog__';
+async function readBootCache(){
+ if('caches' in window){
+  try{
+   const c=await caches.open(BOOT_CACHE_NAME);
+   const hit=await c.match(BOOT_CACHE_KEY);
+   if(hit){const j=await hit.json();if(j&&Array.isArray(j.books)&&j.books.length)return j;}
+  }catch{}
+ }
+ try{
+  const legacy=JSON.parse(localStorage.getItem('lowf.boot.cache.v1')||'null');
+  if(legacy&&Array.isArray(legacy.books)&&legacy.books.length>60)return legacy;
+ }catch{}
+ return null;
+}
+function writeBootCache(data){
+ const payload={books:data.books||[],tracks:data.tracks||[],videos:data.videos||[],plans:data.plans||[],settings:data.settings||{},commerce:data.commerce||{enabled:false}};
+ if('caches' in window){
+  caches.open(BOOT_CACHE_NAME).then(c=>c.put(BOOT_CACHE_KEY,new Response(JSON.stringify(payload),{headers:{'Content-Type':'application/json'}}))).catch(()=>{});
+ }
+ try{localStorage.removeItem('lowf.boot.cache.v1')}catch{}
+}
+async function fetchBootstrapWithRetry(isDraft,attempts=3){
+ let lastErr;
+ for(let i=0;i<attempts;i++){
+  try{return await api('/api/bootstrap'+(isDraft?'?designPreview=1':''));}
+  catch(err){lastErr=err;if(i<attempts-1)await new Promise(r=>setTimeout(r,700*(i+1)));}
+ }
+ throw lastErr;
+}
 async function bootstrap(){
  const epoch=++bootstrapEpoch;state.error=null;
  const urlParams=new URLSearchParams(location.search),oauthVerifier=urlParams.get('neon_auth_session_verifier'),isDraft=urlParams.get('designPreview')==='1';
  const initView=labels[urlParams.get('view')]?urlParams.get('view'):'dashboard';
- // Instant Stale-While-Revalidate hydration (<50ms first paint, zero spinner lag!)
+ // Instant full-catalog Stale-While-Revalidate hydration from Cache API (never truncated to 48 books!)
  let swrSig='';
  if(!isDraft&&!oauthVerifier){
   try{
-   const cached=JSON.parse(localStorage.getItem('lowf.boot.cache.v1')||'null');
+   const cached=await readBootCache();
+   if(epoch!==bootstrapEpoch)return;
    if(cached&&Array.isArray(cached.books)&&cached.books.length){
     applyBootstrapData(cached);
     applySettings();
@@ -1464,12 +1495,12 @@ async function bootstrap(){
  }else renderMain();
  try{
   if(oauthVerifier){try{await api('/api/auth/get-session?neon_auth_session_verifier='+encodeURIComponent(oauthVerifier)+'&disableCookieCache=true')}catch{}urlParams.delete('neon_auth_session_verifier');history.replaceState(null,'',location.pathname+(urlParams.size?'?'+urlParams.toString():'')+location.hash)}
-  const [data]=await Promise.all([api('/api/bootstrap'+(isDraft?'?designPreview=1':'')),refreshMe()]);
+  const [data]=await Promise.all([fetchBootstrapWithRetry(isDraft,3),refreshMe()]);
   if(epoch!==bootstrapEpoch)return;
   if(oauthVerifier&&state.user){let savedNext='',savedAfter='';try{savedNext=sessionStorage.getItem('lowf.auth.next')||'';savedAfter=sessionStorage.getItem('lowf.auth.after')||'';sessionStorage.removeItem('lowf.auth.next');sessionStorage.removeItem('lowf.auth.after')}catch{}if(isOwner()&&savedNext&&savedNext.startsWith('/admin')){location.assign(savedNext);return}if(savedAfter==='cart')state.afterAuth='cart'}
   applyBootstrapData(data);
   const freshSig=(data.books?.length||0)+'|'+JSON.stringify(data.settings||{});
-  if(!isDraft){try{localStorage.setItem('lowf.boot.cache.v1',JSON.stringify({books:(data.books||[]).slice(0,48),tracks:data.tracks,videos:data.videos,plans:data.plans,settings:data.settings,commerce:data.commerce}))}catch{}}
+  if(!isDraft&&Array.isArray(data.books)&&data.books.length)writeBootCache(data);
   state.environment=isOwner()&&['preview','production'].includes(data.environment?.name)?data.environment:null;
   state.designPreview=isOwner()&&data.designPreview===true;
   renderOwnerEnvironment();

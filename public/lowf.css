@@ -2143,21 +2143,27 @@ body.is-tab-hidden .petals-layer span,body.is-tab-hidden .bg-3d-stage span,body.
    25. Custom Artistic Web Wallpaper & 3D-Preserving Hero Image Backdrop
    ========================================================================== */
 .has-bg-wallpaper .sidebar,
-.has-bg-wallpaper .topbar,
+.has-bg-wallpaper .topbar{
+  background:color-mix(in srgb,var(--surface) 90%,transparent)!important;
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+}
 .has-bg-wallpaper .widget,
 .has-bg-wallpaper .book-card,
 .has-bg-wallpaper .stat,
 .has-bg-wallpaper .continue,
 .has-bg-wallpaper .profile-card{
-  background:color-mix(in srgb,var(--surface) 84%,transparent)!important;
-  backdrop-filter:blur(10px);
-  -webkit-backdrop-filter:blur(10px);
+  background:color-mix(in srgb,var(--surface) 94%,transparent)!important;
 }
 [data-theme=dark].has-bg-wallpaper .sidebar,
-[data-theme=dark].has-bg-wallpaper .topbar,
+[data-theme=dark].has-bg-wallpaper .topbar{
+  background:color-mix(in srgb,var(--surface) 88%,transparent)!important;
+}
 [data-theme=dark].has-bg-wallpaper .widget,
-[data-theme=dark].has-bg-wallpaper .book-card{
-  background:color-mix(in srgb,var(--surface) 82%,transparent)!important;
+[data-theme=dark].has-bg-wallpaper .book-card,
+[data-theme=dark].has-bg-wallpaper .stat,
+[data-theme=dark].has-bg-wallpaper .continue{
+  background:color-mix(in srgb,var(--surface) 92%,transparent)!important;
 }
 .hero.has-hero-image{position:relative;overflow:hidden}
 .hero-bg-media{position:absolute;inset:0;z-index:0;pointer-events:none;border-radius:inherit;overflow:hidden}
@@ -2250,15 +2256,19 @@ body.is-tab-hidden .petals-layer span,body.is-tab-hidden .bg-3d-stage span,body.
   backdrop-filter:blur(12px);
   -webkit-backdrop-filter:blur(12px);
 }
-:root:not([data-theme=dark]).has-bg-wallpaper .topbar,
+:root:not([data-theme=dark]).has-bg-wallpaper .topbar{
+  background:rgba(255,253,249,.94)!important;
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+}
 :root:not([data-theme=dark]).has-bg-wallpaper .widget,
 :root:not([data-theme=dark]).has-bg-wallpaper .book-card,
 :root:not([data-theme=dark]).has-bg-wallpaper .stat,
 :root:not([data-theme=dark]).has-bg-wallpaper .continue,
 :root:not([data-theme=dark]).has-bg-wallpaper .profile-card{
-  background:rgba(255,253,249,.93)!important;
-  backdrop-filter:blur(10px);
-  -webkit-backdrop-filter:blur(10px);
+  background:rgba(255,253,249,.96)!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
 }
 :root:not([data-theme=dark]) .bg-3d-stage{opacity:.22!important}
 

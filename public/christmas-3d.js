@@ -57,6 +57,7 @@
   const st = {
     raf: 0,
     t0: performance.now(),
+    lastFrame: 0,
     mouseX: 0.5,
     mouseY: 0.5,
     giftBurst: 0,
@@ -64,11 +65,12 @@
     sparkles: [],
     cursorDust: [],
     musicNotes: [],
-    santa: { x: -280, speed: 1.35, yBase: 58 },
+    santa: { x: -280, speed: 2.2, yBase: 58 },
     heroCanvas: null,
     heroCtx: null,
     widgetCanvas: null,
     widgetCtx: null,
+    treeSprites: { light: null, dark: null },
     music: { ctx: null, playing: false, songIdx: 0, noteIdx: 0, timer: 0, libNoteTimer: 0 }
   };
 
@@ -321,10 +323,17 @@
     ctx.restore();
   }
 
-  function drawRealisticChristmasTree(ctx, cx, baseY, scale, t, tiltX, isLight) {
-    ctx.save();
-    ctx.translate(cx, baseY);
-    ctx.scale(scale, scale);
+  function getStaticTreeSprite(isLight) {
+    const key = isLight ? 'light' : 'dark';
+    if (st.treeSprites[key]) return st.treeSprites[key];
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = 280, H = 310;
+    const off = document.createElement('canvas');
+    off.width = Math.round(W * dpr);
+    off.height = Math.round(H * dpr);
+    const ctx = off.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.translate(W / 2, H - 32);
 
     const snowMound = ctx.createRadialGradient(0, 6, 12, 0, 14, 126);
     snowMound.addColorStop(0, isLight ? 'rgba(90,70,48,0.18)' : 'rgba(220,234,246,0.16)');
@@ -332,14 +341,6 @@
     snowMound.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = snowMound;
     ctx.beginPath(); ctx.ellipse(0, 12, 126, 22, 0, 0, Math.PI * 2); ctx.fill();
-
-    const musicBoost = st.beatPulse * 0.12;
-    const aura = ctx.createRadialGradient(0, -125, 14, 0, -125, 152 + st.beatPulse * 16);
-    aura.addColorStop(0, isLight ? `rgba(226,178,96,${0.22 + musicBoost})` : `rgba(255,204,112,${0.24 + musicBoost})`);
-    aura.addColorStop(0.55, 'rgba(200,145,70,0.06)');
-    aura.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = aura;
-    ctx.beginPath(); ctx.arc(0, -125, 152 + st.beatPulse * 16, 0, Math.PI * 2); ctx.fill();
 
     const trunk = ctx.createLinearGradient(-13, 0, 13, 0);
     trunk.addColorStop(0, '#231309'); trunk.addColorStop(0.45, '#5b371e'); trunk.addColorStop(1, '#1d0f06');
@@ -351,15 +352,13 @@
     const coreGrad = ctx.createLinearGradient(0, -238, 0, -20);
     coreGrad.addColorStop(0, '#0a2419'); coreGrad.addColorStop(0.5, '#071c13'); coreGrad.addColorStop(1, '#04120c');
     ctx.fillStyle = coreGrad;
-    ctx.beginPath(); ctx.moveTo(tiltX * 9, -238); ctx.lineTo(86, -24); ctx.lineTo(-86, -24); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, -238); ctx.lineTo(86, -24); ctx.lineTo(-86, -24); ctx.closePath(); ctx.fill();
 
     for (let idx = 0; idx < TREE_TIERS.length; idx++) {
       const b = TREE_TIERS[idx];
-      const sx = b.bx + tiltX * (b.p * 9);
-      const sway = Math.sin(t * 0.9 + b.phase) * 0.014;
       ctx.save();
-      ctx.translate(sx, b.by);
-      ctx.rotate(b.ang + sway);
+      ctx.translate(b.bx, b.by);
+      ctx.rotate(b.ang);
       const gBase = Math.round(34 + b.p * 26 + b.depth * 32);
       const rBase = Math.round(gBase * 0.34);
       const blBase = Math.round(gBase * 0.62);
@@ -381,33 +380,12 @@
       ctx.restore();
     }
 
-    ctx.save();
     ctx.strokeStyle = 'rgba(224, 186, 114, 0.48)';
     ctx.lineWidth = 2.2;
     for (let g = 0; g < 4; g++) {
-      const gy = -56 - g * 44, gw = 76 - g * 16, sh = tiltX * ((g + 1) * 2.2);
-      ctx.beginPath(); ctx.moveTo(-gw + sh, gy - 8); ctx.quadraticCurveTo(sh, gy + 16, gw + sh, gy - 12); ctx.stroke();
+      const gy = -56 - g * 44, gw = 76 - g * 16;
+      ctx.beginPath(); ctx.moveTo(-gw, gy - 8); ctx.quadraticCurveTo(0, gy + 16, gw, gy - 12); ctx.stroke();
     }
-    ctx.restore();
-
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 40; i++) {
-      const u = i / 39;
-      const theta = u * Math.PI * 2 * 4.8 + t * 0.15;
-      if (Math.cos(theta) < -0.18) continue;
-      const rad = 88 * (1 - u * 0.86) + 5;
-      const lx = Math.sin(theta) * rad + tiltX * (u * 9);
-      const ly = -34 - u * 194 + Math.cos(theta) * 5;
-      const pulse = 0.6 + 0.4 * Math.sin(t * 2.9 + i * 1.37) + st.beatPulse * 0.28;
-      const glow = ctx.createRadialGradient(lx, ly, 0.6, lx, ly, 11.5 * pulse);
-      glow.addColorStop(0, `rgba(255, 250, 218, ${Math.min(1, 0.95 * pulse)})`);
-      glow.addColorStop(0.35, `rgba(255, 198, 92, ${Math.min(0.8, 0.52 * pulse)})`);
-      glow.addColorStop(1, 'rgba(255, 168, 45, 0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath(); ctx.arc(lx, ly, 11.5 * pulse, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.restore();
 
     const baubles = [
       [-52, -54, 7.6, '#9c1c27', '#ffadb4'], [48, -50, 7.8, '#c89b4b', '#fff3c4'],
@@ -418,29 +396,18 @@
       [-62, -78, 6.4, '#c89b4b', '#fff3c4'], [14, -198, 4.6, '#9c1c27', '#ffadb4']
     ];
     for (const [bx, by, r, col, hi] of baubles) {
-      const ox = bx + tiltX * ((-by) / 230) * 10;
-      const bg = ctx.createRadialGradient(ox - r * 0.35, by - r * 0.35, r * 0.1, ox, by, r);
+      const bg = ctx.createRadialGradient(bx - r * 0.35, by - r * 0.35, r * 0.1, bx, by, r);
       bg.addColorStop(0, hi); bg.addColorStop(0.32, col); bg.addColorStop(1, '#18080a');
       ctx.fillStyle = bg;
-      ctx.beginPath(); ctx.arc(ox, by, r, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,0.45)';
-      ctx.beginPath(); ctx.ellipse(ox - r * 0.32, by - r * 0.32, r * 0.24, r * 0.14, -0.6, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(bx - r * 0.32, by - r * 0.32, r * 0.24, r * 0.14, -0.6, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#dec082';
-      ctx.fillRect(ox - 2.1, by - r - 2.2, 4.2, 2.6);
+      ctx.fillRect(bx - 2.1, by - r - 2.2, 4.2, 2.6);
     }
 
-    const sx = tiltX * 9.5, sy = -242;
-    const sp = 0.86 + 0.14 * Math.sin(t * 2.5) + st.beatPulse * 0.22;
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const sg = ctx.createRadialGradient(sx, sy, 2, sx, sy, 42 * sp);
-    sg.addColorStop(0, 'rgba(255,252,224,0.98)'); sg.addColorStop(0.32, 'rgba(255,208,108,0.52)'); sg.addColorStop(1, 'rgba(255,180,55,0)');
-    ctx.fillStyle = sg;
-    ctx.beginPath(); ctx.arc(sx, sy, 42 * sp, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-
-    ctx.save();
-    ctx.translate(sx, sy);
+    ctx.translate(0, -242);
     ctx.fillStyle = '#f8da84'; ctx.strokeStyle = '#fff8dc'; ctx.lineWidth = 0.9;
     ctx.beginPath();
     for (let i = 0; i < 16; i++) {
@@ -452,6 +419,60 @@
     ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
 
+    drawIsometricGift(ctx, -56, 4, 24, 18, 22, '#921c27', '#5a0e15', '#b32835', '#d6ae64', '#f7dfa4');
+    drawIsometricGift(ctx, 56, 6, 22, 18, 20, '#1d4d38', '#0f2d20', '#29684d', '#d6ae64', '#f7dfa4');
+    drawIsometricGift(ctx, -18, 12, 22, 17, 24, '#ebe1ce', '#c9baa0', '#faf4e8', '#9c202b', '#c4323f');
+    drawIsometricGift(ctx, 20, 13, 20, 16, 19, '#b88940', '#7e5a22', '#d6a95c', '#f8f1e3', '#ffffff');
+    drawIsometricGift(ctx, -84, 10, 16, 13, 14, '#24384e', '#142130', '#314b68', '#d6ae64', '#f7dfa4');
+
+    st.treeSprites[key] = { canvas: off, w: W, h: H };
+    return st.treeSprites[key];
+  }
+
+  function drawRealisticChristmasTree(ctx, cx, baseY, scale, t, tiltX, isLight) {
+    const sprite = getStaticTreeSprite(isLight);
+    ctx.save();
+    ctx.translate(cx + tiltX * 3, baseY);
+    ctx.scale(scale, scale);
+
+    // 1. Warm volumetric aura behind cached spruce tree
+    const musicBoost = st.beatPulse * 0.12;
+    const aura = ctx.createRadialGradient(0, -125, 14, 0, -125, 148 + st.beatPulse * 14);
+    aura.addColorStop(0, isLight ? `rgba(226,178,96,${0.20 + musicBoost})` : `rgba(255,204,112,${0.22 + musicBoost})`);
+    aura.addColorStop(0.55, 'rgba(200,145,70,0.05)');
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath(); ctx.arc(0, -125, 148 + st.beatPulse * 14, 0, Math.PI * 2); ctx.fill();
+
+    // 2. Single ultra-fast GPU blit of cached 15-tier spruce tree, ornaments & isometric gifts!
+    const bounce = st.giftBurst > 0 ? Math.sin(st.giftBurst * Math.PI * 3) * 4 * st.giftBurst : 0;
+    ctx.drawImage(sprite.canvas, -sprite.w / 2, -(sprite.h - 32) - bounce, sprite.w, sprite.h);
+
+    // 3. Lightweight animated twinkling fairy lights & star halo overlay
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 24; i++) {
+      const u = i / 23;
+      const theta = u * Math.PI * 2 * 4.4 + t * 0.18;
+      if (Math.cos(theta) < -0.15) continue;
+      const rad = 84 * (1 - u * 0.85) + 5;
+      const lx = Math.sin(theta) * rad;
+      const ly = -34 - u * 190 + Math.cos(theta) * 5;
+      const pulse = 0.62 + 0.38 * Math.sin(t * 2.9 + i * 1.4) + st.beatPulse * 0.28;
+      const glow = ctx.createRadialGradient(lx, ly, 0.5, lx, ly, 10.5 * pulse);
+      glow.addColorStop(0, `rgba(255, 250, 218, ${Math.min(1, 0.92 * pulse)})`);
+      glow.addColorStop(0.4, `rgba(255, 198, 92, ${Math.min(0.75, 0.48 * pulse)})`);
+      glow.addColorStop(1, 'rgba(255, 168, 45, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(lx, ly, 10.5 * pulse, 0, Math.PI * 2); ctx.fill();
+    }
+    const sp = 0.86 + 0.14 * Math.sin(t * 2.5) + st.beatPulse * 0.22;
+    const sg = ctx.createRadialGradient(0, -242, 2, 0, -242, 36 * sp);
+    sg.addColorStop(0, 'rgba(255,252,224,0.92)'); sg.addColorStop(0.35, 'rgba(255,208,108,0.46)'); sg.addColorStop(1, 'rgba(255,180,55,0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.arc(0, -242, 36 * sp, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
     for (const mn of st.musicNotes) {
       ctx.save();
       ctx.globalAlpha = mn.life;
@@ -460,14 +481,6 @@
       ctx.fillText(mn.sym, mn.x, mn.y);
       ctx.restore();
     }
-
-    const bounce = st.giftBurst > 0 ? Math.sin(st.giftBurst * Math.PI * 3) * 6 * st.giftBurst : 0;
-    const sh = tiltX * 2.5;
-    drawIsometricGift(ctx, -56 + sh, 4 - bounce, 24, 18, 22, '#921c27', '#5a0e15', '#b32835', '#d6ae64', '#f7dfa4');
-    drawIsometricGift(ctx, 56 + sh, 6 - bounce, 22, 18, 20, '#1d4d38', '#0f2d20', '#29684d', '#d6ae64', '#f7dfa4');
-    drawIsometricGift(ctx, -18 + sh, 12 - bounce, 22, 17, 24, '#ebe1ce', '#c9baa0', '#faf4e8', '#9c202b', '#c4323f');
-    drawIsometricGift(ctx, 20 + sh, 13 - bounce, 20, 16, 19, '#b88940', '#7e5a22', '#d6a95c', '#f8f1e3', '#ffffff');
-    drawIsometricGift(ctx, -84 + sh, 10 - bounce, 16, 13, 14, '#24384e', '#142130', '#314b68', '#d6ae64', '#f7dfa4');
     ctx.restore();
   }
 
@@ -862,24 +875,27 @@
   function loop(now) {
     if (!isChristmasActive()) { st.raf = 0; return; }
     st.raf = requestAnimationFrame(loop);
-    if (document.hidden) return;
+    if (document.hidden || document.querySelector('#reader[open]')) return;
+    if (now - st.lastFrame < 32) return; // Smooth ~30 FPS cap saves 50%+ GPU/battery
+    st.lastFrame = now;
 
     const t = (now - st.t0) / 1000;
     const tiltX = (st.mouseX - 0.5) * 2;
     const light = isLightTheme();
-    if (st.giftBurst > 0) st.giftBurst = Math.max(0, st.giftBurst - 0.025);
-    if (st.beatPulse > 0) st.beatPulse = Math.max(0, st.beatPulse - 0.045);
+    if (st.giftBurst > 0) st.giftBurst = Math.max(0, st.giftBurst - 0.045);
+    if (st.beatPulse > 0) st.beatPulse = Math.max(0, st.beatPulse - 0.08);
 
     for (let i = st.musicNotes.length - 1; i >= 0; i--) {
       const mn = st.musicNotes[i];
-      mn.y += mn.vy; mn.x += mn.vx + Math.sin(t * 3 + i) * 0.35; mn.life -= 0.011;
+      mn.y += mn.vy * 1.6; mn.x += mn.vx + Math.sin(t * 3 + i) * 0.45; mn.life -= 0.018;
       if (mn.life <= 0) st.musicNotes.splice(i, 1);
     }
 
     if (st.heroCanvas && st.heroCtx && st.heroCanvas.parentElement) {
-      const hw = st.heroCanvas.parentElement.clientWidth;
-      const hh = st.heroCanvas.parentElement.clientHeight;
-      if (hw > 40 && hh > 40) {
+      const rect = st.heroCanvas.parentElement.getBoundingClientRect();
+      const hw = rect.width;
+      const hh = rect.height;
+      if (hw > 40 && hh > 40 && rect.bottom > 0 && rect.top < window.innerHeight) {
         if (Math.abs(st.heroCanvas.width / Math.min(window.devicePixelRatio || 1, 2) - hw) > 6) resizeCanvases();
         const ctx = st.heroCtx;
         ctx.clearRect(0, 0, hw, hh);
@@ -933,9 +949,10 @@
     }
 
     if (st.widgetCanvas && st.widgetCtx && st.widgetCanvas.parentElement) {
-      const ww = st.widgetCanvas.parentElement.clientWidth;
-      const wh = st.widgetCanvas.parentElement.clientHeight;
-      if (ww > 40 && wh > 40) {
+      const wRect = st.widgetCanvas.parentElement.getBoundingClientRect();
+      const ww = wRect.width;
+      const wh = wRect.height;
+      if (ww > 40 && wh > 40 && wRect.bottom > 0 && wRect.top < window.innerHeight) {
         if (Math.abs(st.widgetCanvas.width / Math.min(window.devicePixelRatio || 1, 2) - ww) > 6) resizeCanvases();
         st.widgetCtx.clearRect(0, 0, ww, wh);
         drawWidgetVillage(st.widgetCtx, ww, wh, t, tiltX, light);
