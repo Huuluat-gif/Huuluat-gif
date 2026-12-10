@@ -2584,13 +2584,145 @@ h1,h2,.brand b,.sticky-brand b,.hero h2,.page-intro h1,.section-heading h2,.widg
   background:var(--surface);border:1px solid var(--line);color:var(--ink);
   font-size:11.5px;font-weight:500;cursor:pointer;
 }
+.mobile-xmas-bar{display:none}
 .mobile-season-stage-wrap{display:none}
-@media(max-width:1050px){
+@media(min-width:768px) and (max-width:1050px){
   .mobile-season-stage-wrap{display:block;margin-top:14px}
   .mobile-season-stage-wrap .season-stage-widget{display:block!important;margin:0}
   .mobile-season-stage-wrap .season-stage-box{min-height:240px!important;height:252px!important}
 }
+
+/* ==========================================================================
+   28. Dedicated Zero-Lag Luxury Mobile UI (<= 767px)
+       Apple Books x Kinfolk mobile craft: zero heavy GPU loops, instant
+       above-the-fold reading actions, content-visibility 60/120 FPS scroll
+   ========================================================================== */
 @media(max-width:767px){
-  .xmas-hotspot-tree{right:8px;bottom:48px;width:110px;height:135px}
-  .xmas-hotspot-gift{right:6px;bottom:4px;width:120px;height:46px}
+  /* 1. Eliminate ALL background animation & GPU blur jank on phones */
+  .petals-layer,
+  .bg-3d-stage,
+  .hero-sunbeams,
+  .shooting-star,
+  .hero-glow,
+  .orbit,
+  .star-field,
+  .hero-note,
+  .hero-landmark-3d,
+  .xmas-hero-canvas,
+  .xmas-hotspot-tree,
+  .xmas-hotspot-gift,
+  .mobile-season-stage-wrap,
+  .season-ribbon{display:none!important}
+  .has-bg-wallpaper .bg-wallpaper{opacity:.14!important}
+  *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+
+  /* 2. Crisp Native-App Topbar (58px, solid surface, zero overflow) */
+  .topbar,.decor-aurora .workspace>.topbar{
+    height:58px!important;padding:0 12px!important;gap:8px!important;
+    background:var(--surface)!important;border-bottom:1px solid var(--line)!important;
+    box-shadow:0 1px 0 rgba(0,0,0,.04)!important;
+  }
+  .workspace{padding-top:58px!important;padding-bottom:84px!important}
+  .mobile-brand{font-family:var(--font-display)!important;font-size:26px!important;font-weight:700!important;letter-spacing:-.03em!important}
+  .topbar .search{
+    height:36px!important;padding:0 11px!important;border-radius:999px!important;
+    background:var(--soft)!important;border:1px solid var(--line)!important;
+  }
+
+  /* 3. Tight, Action-First Editorial Layout */
+  .page-layout{padding:14px 14px 20px!important;gap:14px!important}
+  .intro{margin-bottom:12px!important;gap:8px!important}
+  .intro .eyebrow{margin-bottom:4px!important;font-size:9px!important}
+  .intro h1{font-size:26px!important;line-height:1.15!important}
+  .intro p{font-size:11.5px!important;margin-top:4px!important;line-height:1.5!important;max-width:none!important}
+
+  /* 4. Compact Luxury Mobile Hero (Static 60 FPS, Zero Lag) */
+  .hero{
+    display:flex!important;flex-direction:column!important;gap:12px!important;
+    padding:18px 16px 16px!important;min-height:auto!important;border-radius:16px!important;
+    box-shadow:0 10px 26px -18px rgba(18,16,12,.22)!important;
+  }
+  .hero-copy{width:100%!important;max-width:none!important}
+  .hero-eyebrow-pill{font-size:9px!important;padding:3px 8px!important;margin-bottom:6px!important}
+  .hero h2{font-size:29px!important;line-height:1.12!important;margin:6px 0 8px!important}
+  .hero p{font-size:12px!important;line-height:1.55!important;max-width:none!important}
+  .hero-cta-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px!important}
+  .hero-cta-row .uiverse-cta{flex:1 1 auto;justify-content:center;min-height:42px}
+  .hero-cta-row .uiverse-cta .cta-inner{width:100%;justify-content:center;padding:10px 14px!important;font-size:12.5px!important}
+  .hero-decor-btn{min-height:42px;padding:9px 12px!important;font-size:11.5px!important}
+  .hero-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px!important}
+  .hero-chips span{font-size:10.5px!important;padding:4px 8px!important}
+
+  /* Lightweight 0%-CPU Mobile Festive Bar (Music Box + Gift Surprise) */
+  .mobile-xmas-bar{display:flex;gap:8px;margin-top:10px}
+  .mobile-xmas-pill{
+    flex:1;min-height:36px;padding:6px 10px;border-radius:10px;
+    background:color-mix(in srgb,var(--brass) 13%,var(--surface));
+    border:1px solid color-mix(in srgb,var(--brass) 35%,var(--line));
+    color:var(--ink);font-size:11.5px;font-weight:600;
+    display:inline-flex;align-items:center;justify-content:center;gap:5px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .mobile-xmas-pill.xmas-music-live{
+    border-color:var(--brass);box-shadow:0 0 0 1px var(--brass);
+  }
+
+  /* Clean Static 3-Book Strip inside Mobile Hero (no float animation!) */
+  .hero-art,.hero:has(.hero-landmark-3d) .hero-art,.hero.has-hero-image .hero-art{
+    position:relative!important;inset:auto!important;width:100%!important;height:112px!important;
+    margin-top:2px!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:10px!important;
+    perspective:none!important;transform-style:flat!important;
+  }
+  .hero-art .hero-book-3d{
+    position:relative!important;left:auto!important;top:auto!important;right:auto!important;bottom:auto!important;
+    width:68px!important;height:98px!important;animation:none!important;will-change:auto!important;
+    box-shadow:0 8px 16px -8px rgba(0,0,0,.35)!important;border-radius:4px 6px 6px 4px!important;
+  }
+  .hero-art .hero-book-3d.one{transform:rotate(-5deg)!important}
+  .hero-art .hero-book-3d.three{width:76px!important;height:108px!important;transform:translateY(-3px)!important;z-index:2}
+  .hero-art .hero-book-3d.two{transform:rotate(5deg)!important}
+
+  /* 5. Compact 3-Column Stats + Tactile Continue Reading Card */
+  .stats{gap:8px!important;margin-top:12px!important}
+  .stat{padding:11px 10px!important;border-radius:12px!important;box-shadow:none!important}
+  .stat-icon{width:28px!important;height:28px!important;margin-bottom:6px!important}
+  .stat strong{font-size:18px!important}
+  .section-heading{margin:18px 0 10px!important}
+  .section-heading h2{font-size:20px!important}
+  .continue{padding:12px!important;gap:12px!important;border-radius:14px!important}
+  .continue img{width:46px!important;height:66px!important;border-radius:5px!important}
+  .continue-info h3{font-family:var(--font-display)!important;font-size:16px!important}
+  .continue>.button{
+    width:auto!important;min-width:74px!important;height:36px!important;min-height:36px!important;
+    padding:0 12px!important;border-radius:10px!important;font-size:11.5px!important;font-weight:600!important;
+    gap:4px!important;background:var(--green)!important;color:#faf6ee!important;border:0!important;flex-shrink:0;
+  }
+  [data-theme=dark] .continue>.button{background:#c8a36a!important;color:#141310!important}
+
+  /* 6. Locked 60/120 FPS Library & Book Shelf Scrolling */
+  .book-card{
+    content-visibility:auto;
+    contain-intrinsic-size:165px 285px;
+    padding:8px 8px 10px!important;border-radius:13px!important;
+    box-shadow:none!important;transition:none!important;
+  }
+  .book-card:hover .book-jacket,.book-cover:hover img{transform:none!important}
+  .book-jacket::before{display:none!important}
+  .book-cover{padding:10px 8px!important;border-radius:10px!important}
+  .book-card h3{font-size:14.5px!important;margin-top:8px!important}
+  .book-card .author{font-size:11px!important}
+  .book-card>.button,.book-card-actions .button-soft{min-height:38px!important;font-size:11.5px!important;border-radius:9px!important}
+
+  /* 7. Crisp Native Bottom Tab Bar */
+  .bottom-tabs{
+    left:10px!important;right:10px!important;bottom:calc(8px + env(safe-area-inset-bottom))!important;
+    background:var(--surface)!important;border:1px solid var(--line)!important;
+    border-radius:18px!important;padding:6px 4px!important;
+    box-shadow:0 10px 28px -12px rgba(15,14,12,.32)!important;
+  }
+  [data-theme=dark] .bottom-tabs{
+    background:#171815!important;border-color:rgba(214,190,152,.18)!important;
+    box-shadow:0 12px 32px -10px rgba(0,0,0,.65)!important;
+  }
+  .bottom-tabs button{font-size:9px!important;gap:3px!important;min-height:44px!important}
 }

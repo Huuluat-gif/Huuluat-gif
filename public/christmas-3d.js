@@ -106,6 +106,10 @@
     r: 0.9 + Math.random() * 1.8, vy: 0.0014 + Math.random() * 0.0022
   }));
 
+  function isMobileLite() {
+    return window.innerWidth <= 767;
+  }
+
   function isChristmasActive() {
     return document.documentElement.dataset.season === 'christmas';
   }
@@ -187,17 +191,23 @@
 
   function updateTreeBadge() {
     if (!isChristmasActive()) return;
-    const badges = document.querySelectorAll('.season-stage-widget .season-stage-badge');
-    if (!badges.length) return;
     const br = window.LowfChristmasBridge;
     const libPlaying = !!br?.isLibraryTrackPlaying?.();
+    const playingText = libPlaying
+      ? `🎵 ${br?.getTrackTitle?.() || 'Nhạc Giáng Sinh'} · Tắt`
+      : st.music.playing
+        ? `🎵 ${SONGS[st.music.songIdx].name} · Tắt`
+        : '';
+    const mBtn = document.getElementById('mobileXmasMusicBtn');
+    if (mBtn) {
+      mBtn.textContent = playingText || '🎵 Nhạc Cây Thông';
+      mBtn.classList.toggle('xmas-music-live', !!playingText);
+    }
+    const badges = document.querySelectorAll('.season-stage-widget .season-stage-badge');
+    if (!badges.length) return;
     badges.forEach(badge => {
-      if (libPlaying) {
-        const title = br?.getTrackTitle?.() || 'Nhạc Giáng Sinh';
-        badge.textContent = `🎵 ${title} · Bấm cây để tắt`;
-        badge.classList.add('xmas-music-live');
-      } else if (st.music.playing) {
-        badge.textContent = `🎵 ${SONGS[st.music.songIdx].name} · Bấm cây để tắt`;
+      if (playingText) {
+        badge.textContent = playingText;
         badge.classList.add('xmas-music-live');
       } else {
         badge.textContent = '🎄 Cây Thông Noel 3D · 🎵 Bấm phát nhạc';
@@ -802,9 +812,10 @@
   }
 
   function mountCanvases() {
-    if (!isChristmasActive()) {
+    if (!isChristmasActive() || isMobileLite()) {
       document.querySelectorAll('.xmas-hero-canvas,.xmas-widget-canvas,.xmas-hotspot-tree,.xmas-hotspot-gift').forEach(el => el.remove());
       st.heroCanvas = null; st.heroCtx = null; st.widgetPairs = [];
+      bindMobileFestiveBar();
       return;
     }
     const hero = document.querySelector('.hero');
@@ -973,9 +984,23 @@
     }
   }
 
+  function bindMobileFestiveBar() {
+    const musicBtn = document.getElementById('mobileXmasMusicBtn');
+    if (musicBtn && !musicBtn.dataset.bound) {
+      musicBtn.dataset.bound = '1';
+      musicBtn.addEventListener('click', toggleTreeMusic);
+    }
+    const giftBtn = document.getElementById('mobileXmasGiftBtn');
+    if (giftBtn && !giftBtn.dataset.bound) {
+      giftBtn.dataset.bound = '1';
+      giftBtn.addEventListener('click', triggerGiftSurprise);
+    }
+    updateTreeBadge();
+  }
+
   function sync() {
-    if (!isChristmasActive()) {
-      stopMusicBox();
+    if (!isChristmasActive() || isMobileLite()) {
+      if (!isChristmasActive()) stopMusicBox();
       mountCanvases();
       if (st.raf) { cancelAnimationFrame(st.raf); st.raf = 0; }
       return;
