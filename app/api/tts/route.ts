@@ -116,18 +116,28 @@ function base64ToBytes(b64: string): Uint8Array {
 
 async function synthesizeGemini(text: string, persona: PodcastPersona, lang: string): Promise<{ bytes: Uint8Array; contentType: string }> {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-  const model = (process.env.GEMINI_TTS_MODEL || 'gemini-2.5-flash-preview-tts').trim();
+  const isVertexExpress = apiKey.startsWith('AQ.');
+  const models = process.env.GEMINI_TTS_MODEL
+    ? [process.env.GEMINI_TTS_MODEL.trim()]
+    : ['gemini-2.5-flash-preview-tts', 'gemini-2.5-flash-tts'];
   const prompt = lang.startsWith('en')
     ? `Read the following literary excerpt in a warm, natural audiobook podcast voice with expressive cadence and gentle pauses:\n\n${text}`
     : `${persona.geminiStyle}. Chỉ đọc đúng nội dung đoạn văn sau, không thêm lời mở đầu hay bình luận:\n\n${text}`;
 
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-    {
+  let lastStatus = 502;
+  let lastDetail = '';
+  for (const model of models) {
+    const endpoint = isVertexExpress
+      ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent`
+      : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (isVertexExpress) headers['x-goog-api-key'] = apiKey;
+
+    const res = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: {
           responseModalities: ['AUDIO'],
           speechConfig: {
@@ -137,26 +147,30 @@ async function synthesizeGemini(text: string, persona: PodcastPersona, lang: str
           },
         },
       }),
+    });
+    if (!res.ok) {
+      lastStatus = res.status;
+      lastDetail = (await res.text().catch(() => '')).slice(0, 180);
+      if (res.status === 404) continue;
+      throw new HttpError(502, `Gemini TTS lỗi (${res.status}): ${lastDetail || 'request failed'}`);
     }
-  );
-  if (!res.ok) {
-    throw new HttpError(502, `Gemini TTS lỗi (${res.status}).`);
+    const json = (await res.json()) as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ inlineData?: { mimeType?: string; data?: string } }> };
+      }>;
+    };
+    const inline = json.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
+    if (!inline?.data) throw new HttpError(502, 'Gemini TTS chưa trả về dữ liệu âm thanh.');
+    const rawBytes = base64ToBytes(inline.data);
+    const mime = String(inline.mimeType || 'audio/L16;codec=pcm;rate=24000');
+    if (/pcm|l16/i.test(mime)) {
+      const rateMatch = mime.match(/rate=(\d+)/i);
+      const rate = rateMatch ? Number(rateMatch[1]) : 24000;
+      return { bytes: pcm16ToWav(rawBytes, rate), contentType: 'audio/wav' };
+    }
+    return { bytes: rawBytes, contentType: mime };
   }
-  const json = (await res.json()) as {
-    candidates?: Array<{
-      content?: { parts?: Array<{ inlineData?: { mimeType?: string; data?: string } }> };
-    }>;
-  };
-  const inline = json.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
-  if (!inline?.data) throw new HttpError(502, 'Gemini TTS chưa trả về dữ liệu âm thanh.');
-  const rawBytes = base64ToBytes(inline.data);
-  const mime = String(inline.mimeType || 'audio/L16;codec=pcm;rate=24000');
-  if (/pcm|l16/i.test(mime)) {
-    const rateMatch = mime.match(/rate=(\d+)/i);
-    const rate = rateMatch ? Number(rateMatch[1]) : 24000;
-    return { bytes: pcm16ToWav(rawBytes, rate), contentType: 'audio/wav' };
-  }
-  return { bytes: rawBytes, contentType: mime };
+  throw new HttpError(502, `Gemini TTS lỗi (${lastStatus}): ${lastDetail || 'model unavailable'}`);
 }
 
 async function synthesizeElevenLabs(text: string, persona: PodcastPersona): Promise<{ bytes: Uint8Array; contentType: string }> {
