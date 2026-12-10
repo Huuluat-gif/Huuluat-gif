@@ -11,6 +11,9 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
+  "placement": {
+    "region": "gcp:us-central1"
+  },
   "observability": {
     "enabled": true,
     "traces": {
