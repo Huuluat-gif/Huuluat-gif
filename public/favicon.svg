@@ -1,13 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <defs>
-    <linearGradient id="lowfBg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#367a56"/>
-      <stop offset="100%" stop-color="#1e4d35"/>
-    </linearGradient>
-  </defs>
-  <rect x="4" y="4" width="56" height="56" rx="18" fill="url(#lowfBg)"/>
-  <path d="M18 43c0-3.2 2.4-5.4 6-5.4h16c3.6 0 6 2.2 6 5.4" stroke="#fdfcf7" stroke-width="3.2" stroke-linecap="round"/>
-  <path d="M32 37.6V24c0-5.4 4.2-9.5 10.5-9.5h1.5v1.5C44 22.5 39.8 27 32 27" stroke="#fdfcf7" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M32 30.5c-5.8 0-10-3.8-10-9.5v-1h1.5c5.2 0 8.5 3.4 8.5 8.5" stroke="#e9f5e8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="46" cy="46" r="4.2" fill="#e6a84c"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <style>
+    .bg { fill: #fffdf9; stroke: #dfd6c6; stroke-width: 2.5; }
+    .ink { stroke: #4f6878; }
+    .gold { stroke: #d4b16a; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #171916; stroke: #36332a; }
+      .ink { stroke: #e8e2d5; }
+      .gold { stroke: #e2be72; }
+    }
+  </style>
+  <rect class="bg" x="3" y="3" width="94" height="94" rx="24"/>
+  <g transform="translate(11 12) scale(0.78)">
+    <g class="ink" stroke-width="5.2" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M9 24 V71 C24 72 37 76 46 82"/>
+      <path d="M91 26 V71 C76 72 63 76 54 82"/>
+      <path d="M16.5 16 V65 C31 66 43 70 50 78 C57 70 69 66 83.5 65"/>
+      <path d="M24 7 V58.5 C36 60 45 64 50 71"/>
+      <path d="M50 71 V41 C53 28 65 20 83.5 18 V58.5 C68 60 57 64 50 71 Z"/>
+    </g>
+    <path class="gold" d="M40.5 78.8 C44.8 81.2 48 84 50 86.8 C52 84 55.2 81.2 59.5 78.8" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
 </svg>

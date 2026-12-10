@@ -509,8 +509,9 @@ const THEME_PRESETS=[
  {id:'indigo',name:'Mực Chàm Nhật Bản',desc:'Cổ điển, trầm tĩnh',primary:'#283d7a',background:'#f2f5fb',surface:'#fcfdff',text:'#172038'}
 ];
 const BRAND_LOGOS=[
+ {id:'lowf-book',name:'Lowf Sách Mở',viewBox:'0 0 100 100',inner:'<g stroke="currentColor" stroke-width="4.4" stroke-linecap="butt" stroke-linejoin="miter"><path d="M9 24 V71 C24 72 37 76 46 82"/><path d="M91 26 V71 C76 72 63 76 54 82"/><path d="M16.5 16 V65 C31 66 43 70 50 78 C57 70 69 66 83.5 65"/><path d="M24 7 V58.5 C36 60 45 64 50 71"/><path d="M50 71 V41 C53 28 65 20 83.5 18 V58.5 C68 60 57 64 50 71 Z"/></g><path d="M40.5 78.8 C44.8 81.2 48 84 50 86.8 C52 84 55.2 81.2 59.5 78.8" stroke="var(--logo-gold,#d4b16a)" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>'},
  {id:'sprout',name:'Mầm Xanh',inner:'<path d="M12 20V11c0-3.2 2.5-5.6 6.2-5.6H19v.8c0 3.8-2.4 6.5-7 6.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 15c-3.4 0-6-2.3-6-5.7v-.6h.8c3.1 0 5.2 2 5.2 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 20h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'},
- {id:'open-book',name:'Sách Mở',inner:'<path d="M12 7v13M3 17.5A1.5 1.5 0 0 1 4.5 16H9a3 3 0 0 1 3 3 3 3 0 0 1 3-3h4.5a1.5 1.5 0 0 1 1.5 1.5V6.5A1.5 1.5 0 0 0 19.5 5H15a3 3 0 0 0-3 3 3 3 0 0 0-3-3H4.5A1.5 1.5 0 0 0 3 6.5Z" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'},
+ {id:'open-book',name:'Sách Mở Cổ',inner:'<path d="M12 7v13M3 17.5A1.5 1.5 0 0 1 4.5 16H9a3 3 0 0 1 3 3 3 3 0 0 1 3-3h4.5a1.5 1.5 0 0 1 1.5 1.5V6.5A1.5 1.5 0 0 0 19.5 5H15a3 3 0 0 0-3 3 3 3 0 0 0-3-3H4.5A1.5 1.5 0 0 0 3 6.5Z" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'},
  {id:'monogram',name:'Chữ L Cổ',inner:'<text x="12" y="17.5" text-anchor="middle" font-family="Georgia,serif" font-size="16" font-weight="700" fill="currentColor">L</text><circle cx="17.5" cy="16.5" r="2" fill="#f2bd4e"/>'},
  {id:'moon-book',name:'Trăng Sách',inner:'<path d="M15.5 4.5a6.8 6.8 0 1 0 4 11.4 5.6 5.6 0 0 1-4-11.4Z" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="17.5" cy="6.5" r="1.4" fill="currentColor"/>'},
  {id:'feather',name:'Bút Lông',inner:'<path d="M20.2 4.8a4.2 4.2 0 0 0-6 0L6 13v5h5l8.2-8.2a4.2 4.2 0 0 0 0-5ZM16 8 4 20M17.5 15H9" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'},
@@ -518,25 +519,33 @@ const BRAND_LOGOS=[
 ];
 function brandLogoInlineSvg(presetId){
  const item=BRAND_LOGOS.find(x=>x.id===presetId)||BRAND_LOGOS[0];
- return `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">${item.inner}</svg>`;
+ return `<svg viewBox="${item.viewBox||'0 0 24 24'}" fill="none" aria-hidden="true">${item.inner}</svg>`;
 }
 function brandFaviconDataUrl(presetId,bg='#2c6546',dot='#e6a84c'){
  const item=BRAND_LOGOS.find(x=>x.id===presetId)||BRAND_LOGOS[0];
+ if(item.id==='lowf-book'){
+  const dark=document.documentElement.dataset.theme==='dark';
+  const tile=dark?'#171916':'#fffdf9',brd=dark?'#36332a':'#dfd6c6',ink=dark?'#e8e2d5':'#4f6878',gold=dark?'#e2be72':'#d4b16a';
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none"><rect x="3" y="3" width="94" height="94" rx="24" fill="${tile}" stroke="${brd}" stroke-width="2.5"/><g transform="translate(11 12) scale(0.78)"><g stroke="${ink}" stroke-width="5.2" stroke-linecap="butt" stroke-linejoin="miter"><path d="M9 24 V71 C24 72 37 76 46 82"/><path d="M91 26 V71 C76 72 63 76 54 82"/><path d="M16.5 16 V65 C31 66 43 70 50 78 C57 70 69 66 83.5 65"/><path d="M24 7 V58.5 C36 60 45 64 50 71"/><path d="M50 71 V41 C53 28 65 20 83.5 18 V58.5 C68 60 57 64 50 71 Z"/></g><path d="M40.5 78.8 C44.8 81.2 48 84 50 86.8 C52 84 55.2 81.2 59.5 78.8" stroke="${gold}" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>`;
+  return 'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg);
+ }
  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><rect x="4" y="4" width="56" height="56" rx="18" fill="${bg}"/><g transform="translate(12 12) scale(1.66)" color="#fdfcf7">${item.inner}</g><circle cx="49" cy="49" r="4" fill="${dot}"/></svg>`;
  return 'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg);
 }
 function applyBrandIdentity(s,navAccent,sea){
  const br=s.brand||{};
- const preset=br.logoPreset||'sprout';
+ const preset=(!br.logoPreset||br.logoPreset==='sprout')?'lowf-book':br.logoPreset;
  const logoUrl=br.logoAssetId?asset(br.logoAssetId):(isSafeAvatar(br.logoDataUrl)?br.logoDataUrl:'');
  const favUrl=br.faviconAssetId?asset(br.faviconAssetId):(isSafeAvatar(br.faviconDataUrl)?br.faviconDataUrl:(logoUrl||brandFaviconDataUrl(preset,navAccent||'#2c6546',sea?.accent||'#e6a84c')));
  $$('.brand-mark,.sticky-brand-mark').forEach(el=>{
   el.removeAttribute('data-lucide');
   if(logoUrl){
    el.classList.add('has-img');
+   el.classList.remove('is-lowf-book');
    el.innerHTML=`<img src="${esc(logoUrl)}" alt="${esc(br.name||'Lowf')}">`;
   }else{
    el.classList.remove('has-img');
+   el.classList.toggle('is-lowf-book',preset==='lowf-book');
    el.innerHTML=brandLogoInlineSvg(preset);
   }
  });

@@ -2596,3 +2596,29 @@ h1,h2,.brand b,.sticky-brand b,.hero h2,.page-intro h1,.section-heading h2,.widg
   /* Invisible scroll performance boost for 993+ book cards (zero visual change) */
   .book-card{content-visibility:auto;contain-intrinsic-size:165px 285px}
 }
+
+/* Official Lowf Open-Book Adaptive Brand Mark (Light & Dark synchronized) */
+.brand-mark.is-lowf-book{
+  width:42px!important;height:42px!important;padding:5px!important;
+  border-radius:12px!important;transform:none!important;
+  background:#f4efe6!important;border:1px solid #dfd6c6!important;
+  color:#4f6878!important;--logo-gold:#d4b16a;
+  box-shadow:0 4px 12px -6px rgba(30,26,22,.16);
+}
+.brand-mark.is-lowf-book svg{width:30px!important;height:30px!important;display:block}
+.sticky-brand-mark.is-lowf-book{
+  width:28px!important;height:28px!important;padding:3px!important;
+  border-radius:8px!important;transform:none!important;
+  background:#f4efe6!important;border:1px solid #dfd6c6!important;
+  color:#4f6878!important;--logo-gold:#d4b16a;
+}
+.sticky-brand-mark.is-lowf-book svg{width:20px!important;height:20px!important;display:block}
+[data-theme=dark] .brand-mark.is-lowf-book,
+[data-theme=dark] .sticky-brand-mark.is-lowf-book{
+  background:#20231e!important;border-color:rgba(226,190,114,.28)!important;
+  color:#e8e2d5!important;--logo-gold:#e2be72;
+}
+body.is-scrolled .sticky-brand-mark.is-lowf-book{
+  background:rgba(255,255,255,.16)!important;border-color:rgba(255,255,255,.26)!important;
+  color:#fdfcf7!important;--logo-gold:#f3cf7a;
+}
