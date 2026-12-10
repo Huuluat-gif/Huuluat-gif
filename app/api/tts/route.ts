@@ -11,6 +11,10 @@ interface PodcastPersona {
   azureVoiceEn: string;
   azureRate: string;
   azurePitch: string;
+  googleVoiceVi: string;
+  googleVoiceEn: string;
+  googleRate: number;
+  googlePitch: number;
   fptVoice: string;
   fptSpeed: string;
   elevenVoiceId: string;
@@ -26,6 +30,10 @@ const PODCAST_PERSONAS: Record<string, PodcastPersona> = {
     azureVoiceEn: 'en-US-AndrewMultilingualNeural',
     azureRate: '-2%',
     azurePitch: '-2%',
+    googleVoiceVi: 'vi-VN-Neural2-D',
+    googleVoiceEn: 'en-US-Neural2-D',
+    googleRate: 0.98,
+    googlePitch: -1.0,
     fptVoice: 'leminh',
     fptSpeed: '0',
     elevenVoiceId: process.env.ELEVENLABS_VOICE_MINH_QUAN || 'pNInz6obpgDQGcFmaJgB',
@@ -39,6 +47,10 @@ const PODCAST_PERSONAS: Record<string, PodcastPersona> = {
     azureVoiceEn: 'en-US-AvaMultilingualNeural',
     azureRate: '-5%',
     azurePitch: '-1%',
+    googleVoiceVi: 'vi-VN-Neural2-A',
+    googleVoiceEn: 'en-US-Neural2-F',
+    googleRate: 0.94,
+    googlePitch: 0.0,
     fptVoice: 'banmai',
     fptSpeed: '-0.5',
     elevenVoiceId: process.env.ELEVENLABS_VOICE_THAO_VY || 'EXAVITQu4vr4xnSDxMaL',
@@ -52,6 +64,10 @@ const PODCAST_PERSONAS: Record<string, PodcastPersona> = {
     azureVoiceEn: 'en-US-BrianMultilingualNeural',
     azureRate: '+2%',
     azurePitch: '-4%',
+    googleVoiceVi: 'vi-VN-Neural2-D',
+    googleVoiceEn: 'en-US-Neural2-J',
+    googleRate: 1.03,
+    googlePitch: -2.0,
     fptVoice: 'minhquang',
     fptSpeed: '0.5',
     elevenVoiceId: process.env.ELEVENLABS_VOICE_BAO_NAM || 'VR6AewLTigWG4xSOukaG',
@@ -65,6 +81,10 @@ const PODCAST_PERSONAS: Record<string, PodcastPersona> = {
     azureVoiceEn: 'en-US-EmmaMultilingualNeural',
     azureRate: '-10%',
     azurePitch: '-3%',
+    googleVoiceVi: 'vi-VN-Neural2-A',
+    googleVoiceEn: 'en-US-Neural2-C',
+    googleRate: 0.88,
+    googlePitch: -1.5,
     fptVoice: 'linhsan',
     fptSpeed: '-1',
     elevenVoiceId: process.env.ELEVENLABS_VOICE_AN_NHIEN || 'MF3mGyEYCl7XYWbV9V6O',
@@ -78,6 +98,10 @@ const PODCAST_PERSONAS: Record<string, PodcastPersona> = {
     azureVoiceEn: 'en-US-JennyNeural',
     azureRate: '0%',
     azurePitch: '+2%',
+    googleVoiceVi: 'vi-VN-Neural2-A',
+    googleVoiceEn: 'en-US-Neural2-E',
+    googleRate: 0.99,
+    googlePitch: 1.0,
     fptVoice: 'banmai',
     fptSpeed: '0',
     elevenVoiceId: process.env.ELEVENLABS_VOICE_THAO_VY || 'EXAVITQu4vr4xnSDxMaL',
@@ -91,21 +115,44 @@ const PODCAST_PERSONAS: Record<string, PodcastPersona> = {
     azureVoiceEn: 'en-US-GuyNeural',
     azureRate: '-3%',
     azurePitch: '-3%',
+    googleVoiceVi: 'vi-VN-Neural2-D',
+    googleVoiceEn: 'en-US-Neural2-A',
+    googleRate: 0.96,
+    googlePitch: -1.5,
     fptVoice: 'leminh',
     fptSpeed: '0',
     elevenVoiceId: process.env.ELEVENLABS_VOICE_MINH_QUAN || 'pNInz6obpgDQGcFmaJgB',
   },
 };
 
-type TtsProvider = 'azure' | 'fpt' | 'gemini' | 'elevenlabs';
+type TtsProvider = 'azure' | 'google' | 'fpt' | 'gemini' | 'elevenlabs';
 
 function configuredProviders(): TtsProvider[] {
   const list: TtsProvider[] = [];
   if ((process.env.AZURE_SPEECH_KEY || '').trim()) list.push('azure');
+  if ((process.env.GOOGLE_TTS_API_KEY || '').trim()) list.push('google');
   if ((process.env.FPT_AI_API_KEY || '').trim()) list.push('fpt');
   if ((process.env.GEMINI_API_KEY || '').trim()) list.push('gemini');
   if ((process.env.ELEVENLABS_API_KEY || '').trim()) list.push('elevenlabs');
   return list;
+}
+
+function sanitizeTtsText(raw: string): string {
+  return String(raw || '')
+    .replace(/\bhttps?:\/\/\S+/gi, ' ')
+    .replace(/\bwww\.\S+/gi, ' ')
+    .replace(/(?:^|\s)\d{1,4}\s*\|\s*(?=\S)/g, ' ')
+    .replace(/\.{3,}/g, ', ')
+    .replace(/…{2,}/g, '… ')
+    .replace(/[_\-=~•·*]{3,}/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function timeoutSignal(ms: number): AbortSignal | undefined {
+  return typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(ms)
+    : undefined;
 }
 
 function escapeXml(value: string): string {
@@ -139,12 +186,44 @@ async function synthesizeAzure(text: string, persona: PodcastPersona, lang: stri
       'User-Agent': 'LowfLibraryTTS/1.0',
     },
     body: ssml,
+    signal: timeoutSignal(9000),
   });
   if (!res.ok) {
     const detail = (await res.text().catch(() => '')).slice(0, 180);
     throw new HttpError(res.status === 429 ? 429 : 502, `Azure Neural TTS lỗi (${res.status}): ${detail || 'request failed'}`);
   }
   return { bytes: new Uint8Array(await res.arrayBuffer()), contentType: 'audio/mpeg' };
+}
+
+async function synthesizeGoogle(text: string, persona: PodcastPersona, lang: string): Promise<{ bytes: Uint8Array; contentType: string }> {
+  const apiKey = (process.env.GOOGLE_TTS_API_KEY || '').trim();
+  const isEn = lang.startsWith('en');
+  const voiceName = isEn ? persona.googleVoiceEn : persona.googleVoiceVi;
+  const languageCode = isEn ? 'en-US' : 'vi-VN';
+  const res = await fetch('https://texttospeech.googleapis.com/v1/text:synthesize', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Goog-Api-Key': apiKey,
+    },
+    body: JSON.stringify({
+      input: { text },
+      voice: { languageCode, name: voiceName },
+      audioConfig: {
+        audioEncoding: 'MP3',
+        speakingRate: persona.googleRate,
+        pitch: persona.googlePitch,
+      },
+    }),
+    signal: timeoutSignal(9000),
+  });
+  if (!res.ok) {
+    const detail = (await res.text().catch(() => '')).slice(0, 180);
+    throw new HttpError(res.status === 429 ? 429 : 502, `Google Cloud TTS lỗi (${res.status}): ${detail || 'request failed'}`);
+  }
+  const data = (await res.json()) as { audioContent?: string };
+  if (!data.audioContent) throw new HttpError(502, 'Google Cloud TTS chưa trả về dữ liệu âm thanh.');
+  return { bytes: base64ToBytes(data.audioContent), contentType: 'audio/mpeg' };
 }
 
 function pcm16ToWav(pcm: Uint8Array, sampleRate = 24000, channels = 1, bitsPerSample = 16): Uint8Array {
@@ -212,49 +291,49 @@ async function synthesizeGemini(text: string, persona: PodcastPersona, lang: str
     let authRejected = false;
     for (const model of models) {
       const endpoint = `${base}/${encodeURIComponent(model)}:generateContent`;
-      for (let attempt = 0; attempt < 2; attempt++) {
-        const res = await fetch(endpoint, {
+      let res: Response;
+      try {
+        res = await fetch(endpoint, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'x-goog-api-key': apiKey,
           },
           body,
+          signal: timeoutSignal(8500),
         });
-        if (!res.ok) {
-          lastStatus = res.status;
-          lastDetail = (await res.text().catch(() => '')).slice(0, 220);
-          if (res.status === 429) {
-            if (attempt === 0) {
-              await new Promise((r) => setTimeout(r, 1500));
-              continue;
-            }
-            throw new HttpError(429, 'Gemini TTS đang bận (giới hạn tần suất miễn phí), thử lại sau giây lát.', 'TTS_RATE_LIMITED');
-          }
-          if (res.status === 404) break;
-          if (res.status === 401 || res.status === 403) {
-            authRejected = true;
-            break;
-          }
-          throw new HttpError(502, `Gemini TTS lỗi (${res.status}): ${lastDetail || 'request failed'}`);
-        }
-        const json = (await res.json()) as {
-          candidates?: Array<{
-            content?: { parts?: Array<{ inlineData?: { mimeType?: string; data?: string } }> };
-          }>;
-        };
-        const inline = json.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
-        if (!inline?.data) throw new HttpError(502, 'Gemini TTS chưa trả về dữ liệu âm thanh.');
-        const rawBytes = base64ToBytes(inline.data);
-        const mime = String(inline.mimeType || 'audio/L16;codec=pcm;rate=24000');
-        if (/pcm|l16/i.test(mime)) {
-          const rateMatch = mime.match(/rate=(\d+)/i);
-          const rate = rateMatch ? Number(rateMatch[1]) : 24000;
-          return { bytes: pcm16ToWav(rawBytes, rate), contentType: 'audio/wav' };
-        }
-        return { bytes: rawBytes, contentType: mime };
+      } catch (err) {
+        const isTimeout = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
+        throw new HttpError(isTimeout ? 504 : 502, isTimeout ? 'Gemini TTS phản hồi quá chậm (>8.5s).' : 'Không kết nối được Gemini TTS.', isTimeout ? 'TTS_TIMEOUT' : 'TTS_UNAVAILABLE');
       }
-      if (authRejected) break;
+      if (!res.ok) {
+        lastStatus = res.status;
+        lastDetail = (await res.text().catch(() => '')).slice(0, 220);
+        if (res.status === 429) {
+          throw new HttpError(429, 'Gemini TTS đang bận (giới hạn tần suất miễn phí), thử lại sau giây lát.', 'TTS_RATE_LIMITED');
+        }
+        if (res.status === 404) break;
+        if (res.status === 401 || res.status === 403) {
+          authRejected = true;
+          break;
+        }
+        throw new HttpError(502, `Gemini TTS lỗi (${res.status}): ${lastDetail || 'request failed'}`);
+      }
+      const json = (await res.json()) as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ inlineData?: { mimeType?: string; data?: string } }> };
+        }>;
+      };
+      const inline = json.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
+      if (!inline?.data) throw new HttpError(502, 'Gemini TTS chưa trả về dữ liệu âm thanh.');
+      const rawBytes = base64ToBytes(inline.data);
+      const mime = String(inline.mimeType || 'audio/L16;codec=pcm;rate=24000');
+      if (/pcm|l16/i.test(mime)) {
+        const rateMatch = mime.match(/rate=(\d+)/i);
+        const rate = rateMatch ? Number(rateMatch[1]) : 24000;
+        return { bytes: pcm16ToWav(rawBytes, rate), contentType: 'audio/wav' };
+      }
+      return { bytes: rawBytes, contentType: mime };
     }
     if (!authRejected) break;
   }
@@ -275,6 +354,7 @@ async function synthesizeElevenLabs(text: string, persona: PodcastPersona): Prom
       model_id: 'eleven_multilingual_v2',
       voice_settings: { stability: 0.48, similarity_boost: 0.78, style: 0.35, use_speaker_boost: true },
     }),
+    signal: timeoutSignal(9000),
   });
   if (!res.ok) throw new HttpError(502, `ElevenLabs TTS lỗi (${res.status}).`);
   return { bytes: new Uint8Array(await res.arrayBuffer()), contentType: 'audio/mpeg' };
@@ -291,12 +371,13 @@ async function synthesizeFpt(text: string, persona: PodcastPersona): Promise<{ b
       format: 'mp3',
     },
     body: text,
+    signal: timeoutSignal(6000),
   });
   if (!res.ok) throw new HttpError(502, `FPT.AI TTS lỗi (${res.status}).`);
   const data = (await res.json()) as { async?: string };
   if (!data.async) throw new HttpError(502, 'FPT.AI chưa trả liên kết âm thanh.');
   for (let i = 0; i < 6; i++) {
-    const audioRes = await fetch(data.async);
+    const audioRes = await fetch(data.async, { signal: timeoutSignal(3500) });
     if (audioRes.ok) {
       return { bytes: new Uint8Array(await audioRes.arrayBuffer()), contentType: 'audio/mpeg' };
     }
@@ -340,7 +421,7 @@ export const POST = route(async (request) => {
     persona?: unknown;
     language?: unknown;
   };
-  const text = String(body.text || '').replace(/\s+/g, ' ').trim();
+  const text = sanitizeTtsText(String(body.text || ''));
   if (!text) throw new HttpError(400, 'Thiếu nội dung văn bản cần đọc.');
   if (text.length > 1400) throw new HttpError(400, 'Đoạn văn bản vượt quá giới hạn 1400 ký tự mỗi nhịp.');
 
@@ -363,7 +444,7 @@ export const POST = route(async (request) => {
     } catch {}
   }
 
-  // Automatic Multi-Provider Failover: Azure Neural (500k/mo) -> FPT.AI (100k/mo) -> Gemini -> ElevenLabs
+  // Automatic Multi-Provider Failover: Azure Neural (500k/mo) -> Google Cloud Neural2 (1M/mo) -> FPT.AI (100k/mo) -> Gemini -> ElevenLabs
   // Skip FPT.AI for English text since FPT.AI is Vietnamese-specialized.
   const order = lang.startsWith('en') ? providers.filter((p) => p !== 'fpt') : providers;
   const effectiveOrder = order.length ? order : providers;
@@ -375,6 +456,7 @@ export const POST = route(async (request) => {
   for (const prov of effectiveOrder) {
     try {
       if (prov === 'azure') out = await synthesizeAzure(text, persona, lang);
+      else if (prov === 'google') out = await synthesizeGoogle(text, persona, lang);
       else if (prov === 'fpt') out = await synthesizeFpt(text, persona);
       else if (prov === 'gemini') out = await synthesizeGemini(text, persona, lang);
       else out = await synthesizeElevenLabs(text, persona);

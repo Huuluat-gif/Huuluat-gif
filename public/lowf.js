@@ -2119,6 +2119,7 @@ async function renderPDF(turnDir=0){
   const footNext=$('.reader-footer [data-action="next-page"]');if(footNext)footNext.innerHTML=`Lật tiếp ${icon('arrow-right')}`;
   $('#readerScroll').scrollTop=0;
   if(turnDir)triggerPageTurn(turnDir);
+  if(state.reader===r)state.pdfBusy=false;
   icons();window.dispatchEvent(new Event('lowf:readerchange'));
  }catch(e){
   if(e.name==='AbortError'||state.reader!==r)return;

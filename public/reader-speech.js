@@ -106,14 +106,28 @@
 
   const NOVELTY_VOICES = /\b(albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|good news|hysterical|jester|organ|pipe organ|princess|superstar|trinoids|whisper|wobble|zarvox|fred|junior|kathy|ralph|espeak|eloquence|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i;
 
+  const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+  const NEURAL_TIMEOUT_MS = 8500;
+  const NEURAL_COOLDOWN_MS = 90000;
+  const IS_CHROME_DESKTOP =
+    typeof navigator !== 'undefined' &&
+    /Chrome\//.test(navigator.userAgent) &&
+    !/Edg\/|OPR\/|Android|iPhone|iPad/i.test(navigator.userAgent);
+
   let voices = [];
   let neuralStatus = { checked: false, available: false, provider: 'browser' };
+  let neuralCooldownUntil = 0;
+  let activeEngine = ''; // 'neural' | 'browser' | ''
   let generation = 0;
   let current = null;
   let audioEl = null;
+  let unlockedAudio = false;
   let currentBlobUrl = '';
   let audioPrefetch = new Map();
+  let activeFetchControllers = new Set();
   let pauseTimer = null;
+  let keepAliveTimer = null;
+  let startWatchdog = null;
   let status = 'idle';
   let previewingId = '';
   let chunks = [];
@@ -144,8 +158,61 @@
     typeof value === 'string' && /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(value) ? value : 'vi-VN';
   const base = value => lang(value).toLowerCase().split('-')[0];
   const plain = value => String(value || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim();
+  const sanitizeForSpeech = value =>
+    plain(value)
+      .replace(/\bhttps?:\/\/\S+/gi, ' ')
+      .replace(/\bwww\.\S+/gi, ' ')
+      .replace(/(?:^|\n|\s)\d{1,4}\s*\|\s*(?=\S)/g, ' ')
+      .replace(/\.{3,}/g, ', ')
+      .replace(/…{2,}/g, '… ')
+      .replace(/[_\-=~•·*]{3,}/g, ' ')
+      .replace(/[ \t]{2,}/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
   const personaById = id => PERSONAS.find(p => p.id === id) || PERSONAS[0];
   const isSupported = () => neuralStatus.available || browserSupported;
+  const shouldUseNeural = () => neuralStatus.available && !prefs.voiceURI && Date.now() >= neuralCooldownUntil;
+  const neuralChunkLimits = () =>
+    neuralStatus.provider === 'gemini' ? { first: 140, next: 300 } : { first: 220, next: 700 };
+
+  function unlockPlayback() {
+    // Synchronously unlock both HTMLAudioElement & Web Speech inside the user click gesture
+    // so iOS Safari / Android Chrome / Desktop Chrome NEVER throw NotAllowedError after async fetches.
+    if (!audioEl) {
+      audioEl = new Audio();
+      audioEl.playsInline = true;
+    }
+    if (!unlockedAudio) {
+      unlockedAudio = true;
+      try {
+        audioEl.muted = true;
+        audioEl.src = SILENT_WAV;
+        const p = audioEl.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            try { audioEl.pause(); audioEl.muted = false; } catch {}
+          }).catch(() => {
+            try { audioEl.muted = false; } catch {}
+          });
+        } else {
+          audioEl.muted = false;
+        }
+      } catch {
+        try { audioEl.muted = false; } catch {}
+      }
+    }
+    if (browserSupported) {
+      try {
+        if (!voices.length) updateVoices();
+        if (!synth.speaking) {
+          const prime = new SpeechSynthesisUtterance(' ');
+          prime.volume = 0;
+          prime.rate = 10;
+          synth.speak(prime);
+        }
+      } catch {}
+    }
+  }
 
   let probePromise = null;
   async function probeNeuralTTS() {
@@ -275,10 +342,10 @@
   }
 
   // Rhythmic Podcast Phrasing:
-  // - For Neural AI TTS: fast-start chunk #0 (~220 chars), rich continuous storytelling chunks #1+ (~780 chars = ~50s speech per call!)
-  // - For Browser Fallback: keeps complete sentences intact without choppy comma pauses.
-  function segmentSentences(text, language, forNeural, firstLimit = 220, nextLimit = 780) {
-    const normalized = plain(text).replace(/\r\n?/g, '\n');
+  // - For Neural AI TTS: fast-start chunk #0 + provider-tuned storytelling chunks (compact for Gemini, rich for Azure/Google/FPT)
+  // - For Browser Fallback: keeps complete sentences <= 175 chars so Chrome/Safari NEVER silently freeze mid-sentence!
+  function segmentSentences(text, language, forNeural, firstLimit = 140, nextLimit = 300) {
+    const normalized = sanitizeForSpeech(text).replace(/\r\n?/g, '\n');
     if (!normalized) return [];
     let raw;
     try {
@@ -296,7 +363,7 @@
         const limit = grouped.length === 0 ? firstLimit : nextLimit;
         if (buf && buf.length + t.length + 1 > limit) {
           grouped.push(buf);
-          buf = t.slice(0, 1100);
+          buf = t.slice(0, Math.max(nextLimit, 360));
         } else {
           buf += (buf ? ' ' : '') + t;
         }
@@ -309,24 +376,24 @@
     for (const sentence of raw) {
       const trimmed = sentence.trim();
       if (!trimmed) continue;
-      // Keep complete sentences intact (up to 220 chars) so TTS handles commas naturally without choppy stops!
-      if (trimmed.length <= 220) {
+      // Keep complete sentences <= 175 chars so Chrome/Safari speechSynthesis never hits the 15s/200-char stall bug
+      if (trimmed.length <= 175) {
         output.push(trimmed);
         continue;
       }
       const clauses = trimmed.split(/(?<=[;:\u2014\u2013…])\s+|(?<=,)\s+/u);
       let line = '';
       for (const clause of clauses) {
-        if (line && line.length + clause.length + 1 > 210) {
+        if (line && line.length + clause.length + 1 > 170) {
           output.push(line);
           line = '';
         }
-        if (clause.length <= 210) {
+        if (clause.length <= 170) {
           line += (line ? ' ' : '') + clause;
         } else {
           for (const word of clause.split(/\s+/u)) {
             if (!word) continue;
-            if (line && line.length + word.length + 1 > 210) {
+            if (line && line.length + word.length + 1 > 170) {
               output.push(line);
               line = '';
             }
@@ -339,38 +406,39 @@
     return output;
   }
 
-  function buildChunks(context) {
+  function buildChunks(context, forceBrowser = false) {
     const readerBody = document.getElementById('readerBody');
     const readerOpen = document.getElementById('reader')?.open;
-    const forNeural = neuralStatus.available;
+    const forNeural = !forceBrowser && shouldUseNeural();
+    const limits = neuralChunkLimits();
     const result = [];
 
     if (readerOpen && readerBody && !readerBody.hidden && context.type === 'chapters') {
       const blocks = [...readerBody.querySelectorAll('h2, p')].filter(el => !el.closest('.leaf-end-ornament,.page-loading,.scroll-chapter-next'));
       if (forNeural && blocks.length) {
-        // Group consecutive short paragraphs into cohesive Podcast storytelling passages!
         let bufText = '';
         let bufEls = [];
         const flush = () => {
-          if (!bufText.trim()) return;
+          const clean = sanitizeForSpeech(bufText);
+          if (!clean) return;
           result.push({
-            text: bufText.trim(),
+            text: clean,
             element: bufEls[0] || null,
             elements: [...bufEls],
             isHeading: bufEls.length === 1 && bufEls[0]?.tagName === 'H2',
-            isDialogue: /^[“"‘'—\-–]/.test(bufText.trim()),
+            isDialogue: /^[“"‘'—\-–]/.test(clean),
             isParagraphEnd: true
           });
           bufText = '';
           bufEls = [];
         };
         for (const el of blocks) {
-          const t = plain(el.textContent);
+          const t = sanitizeForSpeech(el.textContent);
           if (!t) continue;
-          const limit = result.length === 0 ? 220 : 780;
+          const limit = result.length === 0 ? limits.first : limits.next;
           if (t.length > limit) {
             flush();
-            const subParts = segmentSentences(t, context.language, true, limit, 780);
+            const subParts = segmentSentences(t, context.language, true, limit, limits.next);
             for (const sp of subParts) {
               result.push({ text: sp, element: el, elements: [el], isHeading: el.tagName === 'H2', isDialogue: /^[“"‘'—\-–]/.test(sp), isParagraphEnd: true });
             }
@@ -384,7 +452,7 @@
         if (result.length) return result;
       }
       for (const el of blocks) {
-        const text = plain(el.textContent);
+        const text = sanitizeForSpeech(el.textContent);
         if (!text) continue;
         const isHeading = el.tagName === 'H2';
         const parts = segmentSentences(text, context.language, false);
@@ -402,9 +470,12 @@
       if (result.length) return result;
     }
 
+    const cleanedContext = sanitizeForSpeech(context.text);
+    if (!cleanedContext) return [];
+
     if (forNeural) {
-      const fullClean = plain(context.text).replace(/\n{2,}/g, ' ');
-      const parts = segmentSentences(fullClean, context.language, true, 220, 780);
+      const fullClean = cleanedContext.replace(/\n{2,}/g, ' ');
+      const parts = segmentSentences(fullClean, context.language, true, limits.first, limits.next);
       parts.forEach((part, idx) => {
         result.push({
           text: part,
@@ -418,7 +489,7 @@
       return result;
     }
 
-    const paragraphs = plain(context.text).split(/\n{2,}/u);
+    const paragraphs = cleanedContext.split(/\n{2,}/u);
     paragraphs.forEach((para, pIdx) => {
       const parts = segmentSentences(para, context.language, false);
       parts.forEach((part, idx) => {
@@ -490,9 +561,27 @@
     );
   }
 
+  function clearSpeechTimers() {
+    clearTimeout(pauseTimer);
+    pauseTimer = null;
+    clearTimeout(startWatchdog);
+    startWatchdog = null;
+    clearInterval(keepAliveTimer);
+    keepAliveTimer = null;
+  }
+
+  function abortPendingFetches() {
+    for (const ctrl of activeFetchControllers) {
+      try { ctrl.abort(); } catch {}
+    }
+    activeFetchControllers.clear();
+  }
+
   function releaseAudio() {
+    abortPendingFetches();
     if (audioEl) {
       try { audioEl.pause(); audioEl.removeAttribute('src'); audioEl.load(); } catch {}
+      audioEl.onplay = null;
       audioEl.onended = null;
       audioEl.onerror = null;
       audioEl.ontimeupdate = null;
@@ -506,9 +595,9 @@
 
   function stop({ quiet = false, preserveAutoTurn = false } = {}) {
     generation++;
-    clearTimeout(pauseTimer);
-    pauseTimer = null;
+    clearSpeechTimers();
     current = null;
+    activeEngine = '';
     releaseAudio();
     chunks = [];
     index = 0;
@@ -541,8 +630,9 @@
   async function finish(token) {
     if (token !== generation) return;
     const wasSample = !!settings?.isSample;
-    clearTimeout(pauseTimer);
+    clearSpeechTimers();
     current = null;
+    activeEngine = '';
     releaseAudio();
     previewingId = '';
     clearHighlight();
@@ -571,7 +661,7 @@
     announce();
   }
 
-  // ---- Neural Podcast Audio Fetcher with Cache API, 2-Chunk Lookahead & MediaSession ----
+  // ---- Neural Podcast Audio Fetcher with Cache API, 25% Lookahead & MediaSession ----
   function updateMediaSession(persona) {
     if (!('mediaSession' in navigator)) return;
     try {
@@ -579,27 +669,33 @@
       const subtitle = document.getElementById('readerSubtitle')?.textContent?.trim() || 'Lowf Library';
       navigator.mediaSession.metadata = new MediaMetadata({
         title,
-        artist: `${persona?.name || 'Minh Quân'} · Podcast AI`,
+        artist: `${persona?.name || 'Minh Quân'} · ${activeEngine === 'neural' ? 'Podcast AI' : 'Sách nói Lowf'}`,
         album: subtitle
       });
       navigator.mediaSession.playbackState = status === 'playing' ? 'playing' : status === 'paused' ? 'paused' : 'none';
-      navigator.mediaSession.setActionHandler('play', () => { if (status === 'paused') togglePause(); });
-      navigator.mediaSession.setActionHandler('pause', () => { if (status === 'playing') togglePause(); });
+      navigator.mediaSession.setActionHandler('play', () => { if (status === 'paused' && activePanel) void toggle(activePanel); });
+      navigator.mediaSession.setActionHandler('pause', () => { if (status === 'playing' && activePanel) void toggle(activePanel); });
       navigator.mediaSession.setActionHandler('stop', () => stop());
       navigator.mediaSession.setActionHandler('nexttrack', () => {
         if (status === 'playing' && index + 1 < chunks.length) {
           index++;
           const t = ++generation;
-          clearTimeout(pauseTimer);
-          if (audioEl) { try { audioEl.pause(); } catch {} }
-          speakNextNeural(t);
+          clearSpeechTimers();
+          if (activeEngine === 'neural') {
+            if (audioEl) { try { audioEl.pause(); } catch {} }
+            speakNextNeural(t);
+          } else {
+            if (browserSupported) { try { synth.cancel(); } catch {} }
+            pauseTimer = setTimeout(() => speakNextBrowser(t), 35);
+          }
         }
       });
     } catch {}
   }
 
   async function fetchNeuralBlob(text, personaId, language) {
-    const cacheKey = `/__lowf_tts__/${encodeURIComponent(personaId)}/${encodeURIComponent(language)}/${encodeURIComponent(text)}`;
+    const cleanText = sanitizeForSpeech(text);
+    const cacheKey = `/__lowf_tts__/${encodeURIComponent(personaId)}/${encodeURIComponent(language)}/${encodeURIComponent(cleanText)}`;
     if ('caches' in window) {
       try {
         const cache = await caches.open(TTS_CACHE_NAME);
@@ -607,31 +703,43 @@
         if (hit) return await hit.blob();
       } catch {}
     }
-    let lastStatus = 502;
-    for (let attempt = 0; attempt < 2; attempt++) {
+    const ctrl = new AbortController();
+    activeFetchControllers.add(ctrl);
+    const timer = setTimeout(() => ctrl.abort(), NEURAL_TIMEOUT_MS);
+    try {
       const res = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, persona: personaId, language })
+        body: JSON.stringify({ text: cleanText, persona: personaId, language }),
+        signal: ctrl.signal
       });
       if (res.ok) {
         const clone = res.clone();
         const blob = await res.blob();
-        if ('caches' in window && blob.size > 512) {
-          caches.open(TTS_CACHE_NAME).then(c => c.put(cacheKey, clone)).catch(() => {});
+        if (blob.size > 512) {
+          if ('caches' in window) {
+            caches.open(TTS_CACHE_NAME).then(c => c.put(cacheKey, clone)).catch(() => {});
+          }
+          return blob;
         }
-        return blob;
+        const err = new Error('Empty audio payload');
+        err.status = 502;
+        throw err;
       }
-      lastStatus = res.status;
-      if ((res.status === 429 || res.status >= 500) && attempt === 0) {
-        await new Promise(r => setTimeout(r, 1400));
-        continue;
+      const err = new Error('Neural TTS unavailable');
+      err.status = res.status;
+      throw err;
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        const tErr = new Error('Neural TTS timeout');
+        tErr.status = 504;
+        throw tErr;
       }
-      break;
+      throw err;
+    } finally {
+      clearTimeout(timer);
+      activeFetchControllers.delete(ctrl);
     }
-    const err = new Error('Neural TTS unavailable');
-    err.status = lastStatus;
-    throw err;
   }
 
   function getOrPrefetchAudio(chunkIdx, personaId, language) {
@@ -644,17 +752,75 @@
     return p;
   }
 
+  function fallbackToBrowser(token, errStatus = 0) {
+    if (token !== generation || status !== 'playing') return;
+    if (!browserSupported) {
+      stop({ quiet: true });
+      message = 'Giọng AI đang quá tải hoặc phản hồi chậm. Trình duyệt này không hỗ trợ giọng đọc dự phòng.';
+      announce();
+      return;
+    }
+    // Activate 90s cooldown circuit-breaker on rate-limit/timeout/server error so subsequent chunks start in 0ms!
+    if (errStatus === 429 || errStatus === 502 || errStatus === 503 || errStatus === 504 || errStatus === 0) {
+      neuralCooldownUntil = Date.now() + NEURAL_COOLDOWN_MS;
+    }
+    releaseAudio();
+    // Re-segment remaining long neural chunks into <= 175-char natural sentences so Chrome/Safari NEVER hang!
+    const remaining = chunks.slice(index);
+    const rebuilt = [];
+    const targetLang = settings?.language || 'vi-VN';
+    for (const ch of remaining) {
+      const parts = segmentSentences(ch.text, targetLang, false);
+      parts.forEach((part, pIdx) => {
+        rebuilt.push({
+          text: part,
+          element: ch.element || null,
+          elements: ch.elements || [],
+          isHeading: ch.isHeading && pIdx === 0,
+          isDialogue: /^[“"‘'—\-–]/.test(part),
+          isParagraphEnd: pIdx === parts.length - 1 ? ch.isParagraphEnd : false
+        });
+      });
+    }
+    if (!rebuilt.length) {
+      finish(token);
+      return;
+    }
+    chunks = [...chunks.slice(0, index), ...rebuilt];
+    if (settings && !settings.voice) {
+      if (!voices.length) updateVoices();
+      settings.voice = chooseVoice(settings.language, settings.persona);
+    }
+    activeEngine = 'browser';
+    const voiceLabel = settings?.voice ? settings.voice.name.replace(/\s*Online \(Natural\).*/i, ' Neural') : 'giọng thiết bị';
+    message = `⚡ Giọng AI đang bận/chậm — đã tự chuyển sang ${voiceLabel} để đọc liền mạch.`;
+    announce();
+    try { synth.cancel(); } catch {}
+    pauseTimer = setTimeout(() => speakNextBrowser(token), 40);
+  }
+
   async function speakNextNeural(token) {
     if (token !== generation || status !== 'playing') return;
     if (index >= chunks.length) {
       finish(token);
       return;
     }
+    if (!shouldUseNeural()) {
+      fallbackToBrowser(token, 504);
+      return;
+    }
     const chunk = chunks[index];
     const persona = settings.persona;
+    activeEngine = 'neural';
     if (!settings.isSample) {
       highlightChunk(chunk);
       updateMediaSession(persona);
+    }
+    if (index === 0 || !audioPrefetch.has(`${index}:${persona.id}`)) {
+      message = settings.isSample
+        ? `⏳ Đang tạo câu nghe thử giọng ${persona.name}…`
+        : `⏳ Đang tạo giọng AI Podcast ${persona.name} (tối đa 8 giây)…`;
+      announce();
     }
 
     try {
@@ -664,21 +830,28 @@
         audioEl = new Audio();
         audioEl.playsInline = true;
       }
+      audioEl.muted = false;
       if (currentBlobUrl) { try { URL.revokeObjectURL(currentBlobUrl); } catch {} }
       currentBlobUrl = URL.createObjectURL(blob);
       audioEl.src = currentBlobUrl;
       audioEl.playbackRate = Math.max(0.75, Math.min(1.5, settings.rate));
       audioEl.volume = persona?.volume ?? 1;
 
-      // Zero-burst smart prefetch: only prefetch next chunk once current audio passes 25% playback!
-      // Prevents simultaneous burst 429 limits on Google AI Studio Free Tier while keeping 0ms gap between passages.
       let prefetchedNext = false;
       const triggerPrefetch = () => {
         if (prefetchedNext || token !== generation || status !== 'playing') return;
-        if (index + 1 < chunks.length && !settings.isSample) {
+        if (index + 1 < chunks.length && !settings.isSample && shouldUseNeural()) {
           prefetchedNext = true;
           getOrPrefetchAudio(index + 1, persona.id, settings.language)?.catch(() => {});
         }
+      };
+      audioEl.onplay = () => {
+        if (token !== generation) return;
+        const engineTag = ` · 🎙️ AI Podcast (${neuralStatus.provider.toUpperCase()})`;
+        message = settings.isSample
+          ? `🔊 Đang nghe thử giọng ${persona.name}${engineTag}`
+          : `🔊 Đang kể chuyện cùng ${persona.name}${engineTag}`;
+        announce();
       };
       audioEl.ontimeupdate = () => {
         if (prefetchedNext || !audioEl) return;
@@ -700,28 +873,28 @@
       };
       audioEl.onerror = () => {
         if (token !== generation) return;
-        speakNextBrowser(token);
+        fallbackToBrowser(token, 502);
       };
       await audioEl.play();
-    } catch {
+    } catch (err) {
       if (token !== generation) return;
-      // Fallback for this hiccup without permanently disabling AI voice for future chapters
-      if (browserSupported) {
-        speakNextBrowser(token);
-      } else {
-        stop({ quiet: true });
-        message = 'Giọng AI đang bận nhẹ, bạn bấm nghe lại sau vài giây nhé.';
-        announce();
-      }
+      fallbackToBrowser(token, err?.status || 502);
     }
   }
 
-  function speakNextBrowser(token) {
+  function speakNextBrowser(token, retriedDefaultVoice = false) {
     if (token !== generation || status !== 'playing') return;
     if (index >= chunks.length) {
       finish(token);
       return;
     }
+    clearSpeechTimers();
+    activeEngine = 'browser';
+    if (!voices.length) updateVoices();
+    if (settings && !settings.voice && !retriedDefaultVoice) {
+      settings.voice = chooseVoice(settings.language, settings.persona);
+    }
+
     const chunk = chunks[index];
     const persona = settings.persona;
     const utterance = new SpeechSynthesisUtterance(chunk.text);
@@ -744,13 +917,49 @@
     utterance.rate = Math.max(0.72, Math.min(1.5, Number(rate.toFixed(2))));
     utterance.pitch = Math.max(0.92, Math.min(1.08, Number(pitch.toFixed(2))));
     utterance.volume = persona?.volume ?? 1;
-    if (settings.voice) utterance.voice = settings.voice;
+    if (!retriedDefaultVoice && settings.voice) utterance.voice = settings.voice;
 
     current = utterance;
-    if (!settings.isSample) highlightChunk(chunk);
+    if (!settings.isSample) {
+      highlightChunk(chunk);
+      updateMediaSession(persona);
+    }
+
+    let started = false;
+    utterance.onstart = () => {
+      if (token !== generation || current !== utterance) return;
+      started = true;
+      clearTimeout(startWatchdog);
+      startWatchdog = null;
+      const vName = (!retriedDefaultVoice && settings.voice)
+        ? ` (${settings.voice.name.replace(/\s*Online \(Natural\).*/i, ' Neural')})`
+        : ' (Giọng hệ thống)';
+      message = settings.isSample
+        ? `🔊 Đang nghe thử giọng ${persona.name}${vName}`
+        : `🔊 Đang kể chuyện cùng ${persona.name}${vName}`;
+      announce();
+      // Chrome desktop 15s speechSynthesis freeze workaround
+      if (IS_CHROME_DESKTOP) {
+        clearInterval(keepAliveTimer);
+        keepAliveTimer = setInterval(() => {
+          if (token !== generation || status !== 'playing' || activeEngine !== 'browser') {
+            clearInterval(keepAliveTimer);
+            keepAliveTimer = null;
+            return;
+          }
+          try {
+            if (synth.speaking && !synth.paused) {
+              synth.pause();
+              synth.resume();
+            }
+          } catch {}
+        }, 9000);
+      }
+    };
 
     utterance.onend = () => {
       if (token !== generation || current !== utterance) return;
+      clearSpeechTimers();
       current = null;
       const delay = settings.isSample ? 0 : naturalPauseMs(chunk, persona);
       index++;
@@ -763,19 +972,42 @@
 
     utterance.onerror = event => {
       if (token !== generation || current !== utterance) return;
+      clearSpeechTimers();
       const code = event.error;
       if (code === 'interrupted' || code === 'canceled') return;
+      if (!retriedDefaultVoice && settings.voice && code !== 'not-allowed') {
+        current = null;
+        try { synth.cancel(); } catch {}
+        pauseTimer = setTimeout(() => speakNextBrowser(token, true), 60);
+        return;
+      }
       stop({ quiet: true });
       message =
         code === 'not-allowed'
           ? 'Trình duyệt cần thao tác chạm trực tiếp để phát âm thanh. Hãy bấm Nghe một lần nữa.'
-          : 'Chưa phát được giọng đọc trên thiết bị này. Hãy thử một giọng khác bên trên.';
+          : 'Chưa phát được giọng đọc trên thiết bị này. Hãy thử một giọng khác trong mục tùy chọn bên dưới.';
       announce();
     };
+
+    // Watchdog: if OS TTS engine silently drops utterance without firing onstart/onerror within 4s
+    startWatchdog = setTimeout(() => {
+      if (token !== generation || current !== utterance || started || status !== 'playing') return;
+      if (synth.speaking) return; // voice is actually speaking even if onstart didn't fire on some WebViews
+      if (!retriedDefaultVoice && settings.voice) {
+        current = null;
+        try { synth.cancel(); } catch {}
+        speakNextBrowser(token, true);
+        return;
+      }
+      stop({ quiet: true });
+      message = 'Thiết bị này chưa có gói giọng đọc tiếng Việt sẵn. Hãy thử mở bằng Edge/Safari hoặc gắn Azure/FPT TTS key.';
+      announce();
+    }, 4000);
 
     try {
       synth.speak(utterance);
     } catch {
+      clearSpeechTimers();
       stop({ quiet: true });
       message = 'Không mở được bộ đọc của trình duyệt. Hãy thử tải lại trang.';
       announce();
@@ -793,6 +1025,7 @@
       return false;
     }
     stop({ quiet: true });
+    if (browserSupported && !voices.length) updateVoices();
     const voice = browserSupported ? chooseVoice(language, persona) : null;
     chunks = nextChunks;
     index = 0;
@@ -805,17 +1038,17 @@
       isSample
     };
     status = 'playing';
-    const engineTag = neuralStatus.available
+    const useNeural = shouldUseNeural();
+    const engineTag = useNeural
       ? ` · 🎙️ AI Podcast (${neuralStatus.provider.toUpperCase()})`
       : voice ? ` (${voice.name.replace(/\s*Online \(Natural\).*/i, ' Neural')})` : '';
-    message = isSample
-      ? `Đang nghe thử giọng ${persona.name}${engineTag}…`
-      : `Đang kể chuyện cùng ${persona.name}${engineTag}.`;
+    message = useNeural
+      ? (isSample ? `⏳ Đang tạo câu nghe thử giọng ${persona.name}…` : `⏳ Đang chuẩn bị giọng ${persona.name}${engineTag}…`)
+      : (isSample ? `Đang nghe thử giọng ${persona.name}${engineTag}…` : `Đang khởi động giọng ${persona.name}${engineTag}…`);
     announce();
-    if (neuralStatus.available) {
+    if (useNeural) {
       speakNextNeural(generation);
     } else {
-      // Wait 45ms after synth.cancel() so Chrome/Safari never silently swallow the first utterance
       const tok = generation;
       pauseTimer = setTimeout(() => speakNextBrowser(tok), 45);
     }
@@ -830,7 +1063,9 @@
       stop();
       return;
     }
-    await probeNeuralTTS();
+    // Synchronously unlock audio & Web Speech BEFORE any await!
+    unlockPlayback();
+    if (!neuralStatus.checked) await probeNeuralTTS();
     const context = contextFor(panel);
     const isEn = base(context.language) === 'en';
     const sampleText = isEn ? persona.sampleEn : persona.sampleVi;
@@ -842,8 +1077,8 @@
     if (status === 'playing' && !previewingId) {
       autoTurning = false;
       status = 'paused';
-      clearTimeout(pauseTimer);
-      if (neuralStatus.available && audioEl) {
+      clearSpeechTimers();
+      if (activeEngine === 'neural' && audioEl) {
         try { audioEl.pause(); } catch {}
       } else if (browserSupported) {
         try { synth.pause(); } catch {}
@@ -854,35 +1089,51 @@
     }
     if (status === 'paused') {
       status = 'playing';
-      message = `Đang tiếp tục kể chuyện cùng ${personaById(prefs.persona).name}.`;
-      if (neuralStatus.available && audioEl && audioEl.src) {
+      message = `🔊 Đang tiếp tục kể chuyện cùng ${personaById(prefs.persona).name}.`;
+      if (activeEngine === 'neural' && audioEl && audioEl.src) {
         audioEl.play().catch(() => speakNextNeural(generation));
-      } else {
+      } else if (browserSupported) {
         try { synth.resume(); } catch {}
-        if (!current) speakNextBrowser(generation);
+        if (!current && !synth.speaking) speakNextBrowser(generation);
       }
       announce();
       return;
     }
-    message = 'Đang kết nối giọng đọc Podcast AI…';
-    announce();
-    await probeNeuralTTS();
+    // Synchronously unlock audio & Web Speech inside user click gesture BEFORE any await!
+    unlockPlayback();
+    if (!neuralStatus.checked) {
+      message = '⏳ Đang kết nối giọng đọc…';
+      announce();
+      await probeNeuralTTS();
+    }
     const context = contextFor(panel);
     const built = buildChunks(context);
+    if (!built.length && context.type !== 'chapters' && typeof window.LowfReaderBridge?.nextPage === 'function') {
+      // PDF cover / blank page: automatically turn forward up to 3 pages to find readable text!
+      autoTurning = true;
+      autoSkipCount = 1;
+      status = 'playing';
+      message = '📄 Trang này chưa có chữ (ảnh bìa) — đang tự động lật sang trang có nội dung…';
+      announce();
+      const res = await window.LowfReaderBridge.nextPage().catch(() => 'end');
+      if (res === 'turned') return;
+      autoTurning = false;
+      status = 'idle';
+    }
     startChunks(built, context.language, personaById(prefs.persona), { isSample: false });
   }
 
   function availability(language) {
-    if (neuralStatus.available) {
-      return `🎙️ Đã bật giọng AI Podcast chân thực (${neuralStatus.provider.toUpperCase()}) · ngắt nghỉ có hơi thở & tô sáng đoạn đang đọc.`;
+    if (neuralStatus.available && !prefs.voiceURI) {
+      return `🎙️ Đã bật giọng AI Podcast (${neuralStatus.provider.toUpperCase()}) · tự động chuyển sang giọng máy mượt nếu AI phản hồi chậm (>8.5s).`;
     }
     if (!browserSupported) return message;
     const local = cleanLanguageVoices(language);
     const langLabel = base(language) === 'en' ? 'tiếng Anh' : 'tiếng Việt';
     const hasNeural = local.some(v => /\b(natural|neural|premium|enhanced|siri|online)\b/i.test(v.name));
     return hasNeural
-      ? `Đã tối ưu nhịp ngắt nghỉ kể chuyện (${langLabel}). Gắn thêm GEMINI_API_KEY miễn phí trên Cloudflare để mở khoá giọng AI Podcast chân thực 100%.`
-      : `Đang dùng bộ đọc ngắt nhịp tự nhiên trên máy (${langLabel}). Gắn GEMINI_API_KEY miễn phí (Google AI Studio) trên Cloudflare để bật giọng kể chuyện Podcast như người thật.`;
+      ? `Đang dùng giọng ngắt nhịp mượt trên thiết bị (${langLabel}) · phản hồi tức thì không độ trễ.`
+      : `Đang dùng bộ đọc ngắt nhịp trên thiết bị (${langLabel}). Có thể gắn thêm Azure Speech / FPT.AI / Google TTS trên Cloudflare để phát giọng Podcast AI tốc độ cao.`;
   }
 
   function updateVoices() {
@@ -993,6 +1244,7 @@
         persist();
         renderVoices(panel);
         if (status === 'playing' && !previewingId) {
+          unlockPlayback();
           const currentIndex = index;
           const context = contextFor(panel);
           const built = buildChunks(context);
@@ -1006,7 +1258,7 @@
             status = 'playing';
             message = `Đã chuyển sang giọng ${persona.name}.`;
             announce();
-            if (neuralStatus.available) speakNextNeural(generation);
+            if (shouldUseNeural()) speakNextNeural(generation);
             else {
               const tok = generation;
               pauseTimer = setTimeout(() => speakNextBrowser(tok), 45);
@@ -1020,7 +1272,12 @@
       const previewBtn = event.target.closest('[data-speech-preview]');
       if (previewBtn) previewPersona(previewBtn.dataset.speechPreview, panel);
     };
-    const onVoice = () => { prefs.voiceURI = panel.voices.value; persist(); renderVoices(panel); };
+    const onVoice = () => {
+      prefs.voiceURI = panel.voices.value;
+      if (!prefs.voiceURI) neuralCooldownUntil = 0;
+      persist();
+      renderVoices(panel);
+    };
     const onRate = () => {
       prefs.rate = Number(panel.rate.value);
       if (settings) settings.rate = prefs.rate;
@@ -1076,7 +1333,8 @@
   window.addEventListener('lowf:readerchange', async () => {
     if (!autoTurning || !activePanel) return;
     const context = contextFor(activePanel);
-    if (!context.text || context.text.length < 12) {
+    const cleanText = sanitizeForSpeech(context.text);
+    if (!cleanText || cleanText.length < 12) {
       // Auto-skip blank/cover/image-only PDF pages (up to 3 pages) so hands-free listening keeps flowing!
       if (autoSkipCount < 3 && typeof window.LowfReaderBridge?.nextPage === 'function') {
         autoSkipCount++;
@@ -1102,10 +1360,11 @@
     stop: () => stop(),
     onPageLoading,
     speakWord(text, language = 'en') {
+      unlockPlayback();
       const targetLang = language === 'en' ? 'en-US' : language === 'vi' ? 'vi-VN' : lang(language);
       const persona = personaById(prefs.persona);
       return startChunks(
-        [{ text: plain(text).slice(0, 500), element: null, elements: [], isHeading: false, isDialogue: false, isParagraphEnd: true }],
+        [{ text: sanitizeForSpeech(text).slice(0, 500), element: null, elements: [], isHeading: false, isDialogue: false, isParagraphEnd: true }],
         targetLang,
         persona,
         { isSample: true }
