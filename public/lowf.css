@@ -2584,6 +2584,45 @@ h1,h2,.brand b,.sticky-brand b,.hero h2,.page-intro h1,.section-heading h2,.widg
   background:var(--surface);border:1px solid var(--line);color:var(--ink);
   font-size:11.5px;font-weight:500;cursor:pointer;
 }
+.mobile-hub-hero-btn{display:none}
+.mobile-menu-dot{
+  position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;
+  background:var(--brass,#9a6b32);box-shadow:0 0 0 2px var(--surface);
+}
+.mobile-hub-sec{margin-top:14px}
+.mobile-hub-sec:first-of-type{margin-top:4px}
+.mobile-hub-label{
+  font-size:9px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;
+  color:var(--muted);margin-bottom:8px;
+}
+.mobile-hub-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mobile-hub-chip{
+  display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;
+  background:var(--soft);border:1px solid var(--line);color:var(--ink);
+  font-size:11.5px;font-weight:600;text-align:left;min-height:42px;
+  transition:border-color .16s ease,background-color .16s ease;
+}
+.mobile-hub-chip svg{width:16px;height:16px;color:var(--green);flex-shrink:0}
+.mobile-hub-chip span{font-size:15px;line-height:1;flex-shrink:0}
+.mobile-hub-chip strong{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mobile-hub-chip:hover,.mobile-hub-chip.is-live{
+  background:var(--mint);border-color:var(--green);
+}
+[data-theme=dark] .mobile-hub-chip.is-live{
+  background:color-mix(in srgb,#c8a36a 18%,var(--surface));border-color:#c8a36a;
+}
+.mobile-hub-ambient{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.mobile-hub-sound{
+  padding:9px 6px;border-radius:11px;background:var(--soft);border:1px solid var(--line);
+  color:var(--ink);font-size:10.5px;font-weight:600;text-align:center;min-height:38px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.mobile-hub-sound.active{
+  background:var(--green);border-color:var(--green);color:#faf6ee;
+}
+[data-theme=dark] .mobile-hub-sound.active{
+  background:#c8a36a;border-color:#c8a36a;color:#141310;
+}
 .mobile-xmas-bar{display:none}
 .mobile-season-stage-wrap{display:none}
 @media(min-width:768px) and (max-width:1050px){
@@ -2593,13 +2632,12 @@ h1,h2,.brand b,.sticky-brand b,.hero h2,.page-intro h1,.section-heading h2,.widg
 }
 
 /* ==========================================================================
-   28. Dedicated Zero-Lag Luxury Mobile UI (<= 767px)
-       Apple Books x Kinfolk mobile craft: zero heavy GPU loops, instant
-       above-the-fold reading actions, content-visibility 60/120 FPS scroll
+   28. Classic-Modern Consolidated Mobile UI (<= 767px)
+       Restores Lowf's warm seasonal aesthetic & fanned 3-book showcase while
+       consolidating tools into a 1-tap Hub and locking 60/120 FPS scrolling.
    ========================================================================== */
 @media(max-width:767px){
-  /* 1. Eliminate ALL background animation & GPU blur jank on phones */
-  .petals-layer,
+  /* 1. Keep warm classic feel at <1% CPU: disable heavy Canvas & blur only */
   .bg-3d-stage,
   .hero-sunbeams,
   .shooting-star,
@@ -2613,91 +2651,124 @@ h1,h2,.brand b,.sticky-brand b,.hero h2,.page-intro h1,.section-heading h2,.widg
   .xmas-hotspot-gift,
   .mobile-season-stage-wrap,
   .season-ribbon{display:none!important}
-  .has-bg-wallpaper .bg-wallpaper{opacity:.14!important}
+  /* Gentle 6-flake seasonal drift (0 box-shadow, lightweight CSS transform) */
+  .petals-layer{display:block!important;opacity:.52!important}
+  .petals-layer span:nth-child(n+7){display:none!important}
+  .petals-layer span{box-shadow:none!important}
+  /* Restore subtle classic seasonal SVG backdrop inside Hero (0% CPU) */
+  [data-season=christmas] .hero-scene{display:block!important;opacity:.68!important}
+  .has-bg-wallpaper .bg-wallpaper{opacity:.18!important}
   *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 
-  /* 2. Crisp Native-App Topbar (58px, solid surface, zero overflow) */
+  /* 2. Ultra-Clean 4-Item Topbar (Brand · Search · Unified Hub · Avatar) */
   .topbar,.decor-aurora .workspace>.topbar{
-    height:58px!important;padding:0 12px!important;gap:8px!important;
+    height:56px!important;padding:0 12px!important;gap:8px!important;
     background:var(--surface)!important;border-bottom:1px solid var(--line)!important;
     box-shadow:0 1px 0 rgba(0,0,0,.04)!important;
   }
-  .workspace{padding-top:58px!important;padding-bottom:84px!important}
-  .mobile-brand{font-family:var(--font-display)!important;font-size:26px!important;font-weight:700!important;letter-spacing:-.03em!important}
+  .workspace{padding-top:56px!important;padding-bottom:84px!important}
+  .topbar .header-sky-toggle,
+  .topbar .header-cart,
+  .topbar #ownerDecorBtn{display:none!important}
+  .topbar .sticky-brand{padding:5px 10px 5px 6px!important;gap:6px!important;flex-shrink:0}
   .topbar .search{
+    flex:1 1 auto!important;max-width:none!important;margin-left:0!important;
     height:36px!important;padding:0 11px!important;border-radius:999px!important;
     background:var(--soft)!important;border:1px solid var(--line)!important;
   }
+  .topbar .mobile-menu{
+    position:relative!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;
+    width:36px!important;height:36px!important;border-radius:10px!important;flex-shrink:0;
+    background:var(--soft)!important;border:1px solid var(--line)!important;color:var(--ink)!important;
+  }
+  .topbar .header-user{
+    width:36px!important;height:36px!important;min-height:36px!important;padding:0!important;gap:0!important;
+    border-radius:50%!important;justify-content:center!important;flex-shrink:0;box-shadow:none!important;
+  }
+  .topbar .header-user .avatar{width:32px!important;height:32px!important;font-size:11px!important}
+  .topbar .header-user .header-label,.topbar .header-user>svg{display:none!important}
 
-  /* 3. Tight, Action-First Editorial Layout */
-  .page-layout{padding:14px 14px 20px!important;gap:14px!important}
-  .intro{margin-bottom:12px!important;gap:8px!important}
-  .intro .eyebrow{margin-bottom:4px!important;font-size:9px!important}
-  .intro h1{font-size:26px!important;line-height:1.15!important}
-  .intro p{font-size:11.5px!important;margin-top:4px!important;line-height:1.5!important;max-width:none!important}
+  /* 3. Tight, Uncluttered Editorial Header */
+  .page-layout{padding:12px 14px 20px!important;gap:12px!important}
+  .intro{margin-bottom:10px!important;gap:6px!important}
+  .intro .eyebrow{margin-bottom:3px!important;font-size:8.5px!important}
+  .intro h1{font-size:24px!important;line-height:1.14!important}
+  .intro p{font-size:11.5px!important;margin-top:3px!important;line-height:1.45!important;max-width:none!important}
 
-  /* 4. Compact Luxury Mobile Hero (Static 60 FPS, Zero Lag) */
+  /* 4. Classic Warm Hero — Modern, Spacious, Symmetric 3-Book Showcase */
   .hero{
-    display:flex!important;flex-direction:column!important;gap:12px!important;
-    padding:18px 16px 16px!important;min-height:auto!important;border-radius:16px!important;
-    box-shadow:0 10px 26px -18px rgba(18,16,12,.22)!important;
+    display:flex!important;flex-direction:column!important;gap:10px!important;
+    padding:16px 15px 14px!important;min-height:auto!important;border-radius:16px!important;
+    box-shadow:0 12px 28px -18px rgba(18,16,12,.25)!important;
   }
   .hero-copy{width:100%!important;max-width:none!important}
-  .hero-eyebrow-pill{font-size:9px!important;padding:3px 8px!important;margin-bottom:6px!important}
-  .hero h2{font-size:29px!important;line-height:1.12!important;margin:6px 0 8px!important}
-  .hero p{font-size:12px!important;line-height:1.55!important;max-width:none!important}
-  .hero-cta-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px!important}
-  .hero-cta-row .uiverse-cta{flex:1 1 auto;justify-content:center;min-height:42px}
-  .hero-cta-row .uiverse-cta .cta-inner{width:100%;justify-content:center;padding:10px 14px!important;font-size:12.5px!important}
-  .hero-decor-btn{min-height:42px;padding:9px 12px!important;font-size:11.5px!important}
-  .hero-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px!important}
-  .hero-chips span{font-size:10.5px!important;padding:4px 8px!important}
-
-  /* Lightweight 0%-CPU Mobile Festive Bar (Music Box + Gift Surprise) */
-  .mobile-xmas-bar{display:flex;gap:8px;margin-top:10px}
-  .mobile-xmas-pill{
-    flex:1;min-height:36px;padding:6px 10px;border-radius:10px;
-    background:color-mix(in srgb,var(--brass) 13%,var(--surface));
-    border:1px solid color-mix(in srgb,var(--brass) 35%,var(--line));
-    color:var(--ink);font-size:11.5px;font-weight:600;
-    display:inline-flex;align-items:center;justify-content:center;gap:5px;
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  .hero-eyebrow-pill{font-size:8.5px!important;padding:3px 8px!important;margin-bottom:5px!important}
+  .hero h2{font-size:27px!important;line-height:1.12!important;margin:4px 0 6px!important}
+  .hero p{font-size:11.5px!important;line-height:1.5!important;max-width:none!important}
+  .hero-chips,.hero-decor-btn{display:none!important}
+  .hero-cta-row{display:flex;flex-wrap:nowrap;gap:8px;margin-top:11px!important}
+  .hero-cta-row .uiverse-cta{flex:1 1 auto;justify-content:center;min-height:40px}
+  .hero-cta-row .uiverse-cta .cta-inner{width:100%;justify-content:center;padding:9px 12px!important;font-size:12px!important}
+  .mobile-hub-hero-btn{
+    display:inline-flex!important;align-items:center;justify-content:center;gap:5px;flex:0 0 auto;
+    min-height:40px!important;padding:0 13px!important;border-radius:10px!important;
+    font-size:12px!important;font-weight:600!important;white-space:nowrap;
+    background:var(--surface)!important;border:1px solid var(--line)!important;color:var(--ink)!important;
   }
-  .mobile-xmas-pill.xmas-music-live{
-    border-color:var(--brass);box-shadow:0 0 0 1px var(--brass);
-  }
+  .mobile-hub-hero-btn svg{width:14px;height:14px;color:var(--brass,#9a6b32)}
 
-  /* Clean Static 3-Book Strip inside Mobile Hero (no float animation!) */
+  /* Symmetric Classic Overlapping 3-Book Showcase (0% CPU static) */
   .hero-art,.hero:has(.hero-landmark-3d) .hero-art,.hero.has-hero-image .hero-art{
     position:relative!important;inset:auto!important;width:100%!important;height:112px!important;
-    margin-top:2px!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:10px!important;
+    margin-top:2px!important;display:flex!important;align-items:flex-end!important;justify-content:center!important;gap:0!important;
     perspective:none!important;transform-style:flat!important;
   }
   .hero-art .hero-book-3d{
     position:relative!important;left:auto!important;top:auto!important;right:auto!important;bottom:auto!important;
-    width:68px!important;height:98px!important;animation:none!important;will-change:auto!important;
-    box-shadow:0 8px 16px -8px rgba(0,0,0,.35)!important;border-radius:4px 6px 6px 4px!important;
+    width:66px!important;height:94px!important;animation:none!important;will-change:auto!important;
+    box-shadow:0 10px 20px -10px rgba(0,0,0,.42)!important;border-radius:4px 6px 6px 4px!important;
+    flex-shrink:0;
   }
-  .hero-art .hero-book-3d.one{transform:rotate(-5deg)!important}
-  .hero-art .hero-book-3d.three{width:76px!important;height:108px!important;transform:translateY(-3px)!important;z-index:2}
-  .hero-art .hero-book-3d.two{transform:rotate(5deg)!important}
+  .hero-art .hero-book-3d.one{order:1;transform:rotate(-7deg) translateY(-2px)!important;margin-right:-10px;z-index:1}
+  .hero-art .hero-book-3d.three{order:2;width:76px!important;height:108px!important;transform:none!important;z-index:3}
+  .hero-art .hero-book-3d.two{order:3;transform:rotate(7deg) translateY(-2px)!important;margin-left:-10px;z-index:2}
 
-  /* 5. Compact 3-Column Stats + Tactile Continue Reading Card */
-  .stats{gap:8px!important;margin-top:12px!important}
-  .stat{padding:11px 10px!important;border-radius:12px!important;box-shadow:none!important}
-  .stat-icon{width:28px!important;height:28px!important;margin-bottom:6px!important}
-  .stat strong{font-size:18px!important}
-  .section-heading{margin:18px 0 10px!important}
-  .section-heading h2{font-size:20px!important}
-  .continue{padding:12px!important;gap:12px!important;border-radius:14px!important}
-  .continue img{width:46px!important;height:66px!important;border-radius:5px!important}
-  .continue-info h3{font-family:var(--font-display)!important;font-size:16px!important}
+  /* 5. Sleek Single-Row Unified Stats Strip (Brings Reading Card Above Fold!) */
+  .stats{
+    display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    gap:0!important;margin-top:10px!important;padding:9px 4px!important;
+    background:var(--surface)!important;border:1px solid var(--line)!important;border-radius:14px!important;
+  }
+  .stat{
+    background:transparent!important;border:0!important;border-right:1px solid var(--line)!important;
+    border-radius:0!important;padding:2px 4px!important;box-shadow:none!important;
+    display:flex!important;flex-direction:column!important;align-items:center!important;text-align:center!important;gap:2px!important;
+  }
+  .stat:last-child{border-right:0!important}
+  .stat-icon{display:none!important}
+  .stat span{font-size:8.5px!important;letter-spacing:-.01em!important;line-height:1.25!important;color:var(--muted)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .stat strong{font-size:15px!important;line-height:1.25!important;margin-top:2px!important;display:inline-flex;align-items:baseline;gap:3px}
+  .stat strong small{font-size:10px!important;font-weight:500}
+
+  /* Compact Continue Reading Card */
+  .section-heading{margin:14px 0 8px!important}
+  .section-heading h2{font-size:19px!important}
+  .continue{padding:11px 12px!important;gap:11px!important;border-radius:14px!important}
+  .continue img{width:44px!important;height:62px!important;border-radius:5px!important}
+  .continue-info h3{font-family:var(--font-display)!important;font-size:15.5px!important}
   .continue>.button{
     width:auto!important;min-width:74px!important;height:36px!important;min-height:36px!important;
     padding:0 12px!important;border-radius:10px!important;font-size:11.5px!important;font-weight:600!important;
     gap:4px!important;background:var(--green)!important;color:#faf6ee!important;border:0!important;flex-shrink:0;
   }
   [data-theme=dark] .continue>.button{background:#c8a36a!important;color:#141310!important}
+
+  /* Keep 2-column compact Nav Grid inside Hub Modal even on 390px screens */
+  .mobile-nav-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important;margin-top:0!important}
+  .mobile-nav-card{padding:10px 9px!important;gap:8px!important;border-radius:11px!important}
+  .mobile-nav-card svg{width:16px!important;height:16px!important}
+  .mobile-nav-card strong{font-size:11px!important}
+  .mobile-nav-card small{font-size:8.5px!important}
 
   /* 6. Locked 60/120 FPS Library & Book Shelf Scrolling */
   .book-card{

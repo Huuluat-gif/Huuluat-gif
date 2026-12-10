@@ -1026,7 +1026,14 @@
     }
   }, { passive: true });
 
-  window.LowfChristmas3D = { sync, toggleTreeMusic, triggerGiftSurprise, updateTreeBadge, stopMusicBox };
+  window.LowfChristmas3D = {
+    sync,
+    toggleTreeMusic,
+    triggerGiftSurprise,
+    updateTreeBadge,
+    stopMusicBox,
+    isMusicPlaying: () => !!(st.music.playing || window.LowfChristmasBridge?.isLibraryTrackPlaying?.())
+  };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(sync, 250));
   else setTimeout(sync, 250);
 })();
