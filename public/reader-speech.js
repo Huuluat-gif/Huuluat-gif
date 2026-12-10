@@ -1,112 +1,118 @@
-/* Lowf expressive reading voices — 6 curated book-reading personas with
-   novelty-voice filtering, sentence/paragraph breathing pauses, live paragraph
-   highlighting and gentle background-music ducking. */
+/* Lowf Podcast & Audiobook Voice Engine
+   - Supports Studio AI Neural Podcast TTS via /api/tts (Gemini 2.5 Flash TTS / ElevenLabs / FPT.AI)
+     with 1-chunk parallel lookahead prefetch & Cache API persistence.
+   - Automatic graceful fallback to Rhythmic Browser Prosody (breath-phrased clause chunking,
+     dialogue/question cadence contour & novelty-voice filtering) when no server TTS key is set. */
 (() => {
   'use strict';
   const synth = window.speechSynthesis;
-  const supported = !!synth && typeof window.SpeechSynthesisUtterance === 'function';
+  const browserSupported = !!synth && typeof window.SpeechSynthesisUtterance === 'function';
   const panels = new Set();
   const instances = new WeakMap();
+  const TTS_CACHE_NAME = 'lowf-tts-v1';
 
   const PERSONAS = [
     {
-      id: 'ha-my',
-      name: 'Hà My',
-      badge: 'Nữ · Truyền cảm',
-      style: 'Dịu dàng, ấm áp · hợp tản văn & chữa lành',
-      gender: 'female',
-      pitch: 1.04,
-      rateMul: 0.95,
-      pauseMul: 1.18,
-      volume: 1,
-      regions: ['vi-vn', 'en-us', 'en-gb'],
-      hints: ['hoaimy', 'hoai my', 'linh', 'aria', 'samantha', 'ava', 'allison'],
-      sampleVi: 'Giữa một ngày nhiều tiếng động, mời bạn chậm lại đôi chút cùng những trang sách ấm.',
-      sampleEn: 'Take a quiet breath, turn the page, and let a gentle story unfold.'
-    },
-    {
-      id: 'minh-khoi',
-      name: 'Minh Khôi',
-      badge: 'Nam · Trầm ấm',
-      style: 'Điềm tĩnh, sâu sắc · hợp sách kinh tế & tư duy',
+      id: 'minh-quan',
+      name: 'Minh Quân',
+      badge: 'Nam · Podcast Review',
+      style: 'Trầm ấm, kể chuyện có nhịp điệu như kênh review truyện & podcast',
       gender: 'male',
-      pitch: 0.87,
-      rateMul: 0.97,
-      pauseMul: 1.1,
+      pitch: 0.90,
+      rateMul: 1.01,
+      pauseMul: 1.08,
       volume: 1,
       regions: ['vi-vn', 'en-us', 'en-gb'],
       hints: ['namminh', 'nam minh', 'christopher', 'guy', 'alex', 'daniel', 'an'],
-      sampleVi: 'Mỗi thói quen nhỏ được lặp lại kiên nhẫn đều mở ra một hành trình vững vàng.',
-      sampleEn: 'Clear thinking begins when we pause long enough to ask the right question.'
+      sampleVi: 'Giữa màn đêm tĩnh lặng, chàng thiếu niên khẽ mở cuốn cổ thư, từng dòng chữ như bừng sáng một hành trình mới.',
+      sampleEn: 'In the stillness of the night, a single page opens the doorway to an unforgettable journey.'
     },
     {
-      id: 'thanh-truc',
-      name: 'Thanh Trúc',
-      badge: 'Nữ · Kể chuyện',
-      style: 'Trong trẻo, giàu nhịp điệu · hợp truyện ngắn & tiểu thuyết',
+      id: 'thao-vy',
+      name: 'Thảo Vy',
+      badge: 'Nữ · Podcast Chữa Lành',
+      style: 'Dịu dàng, ấm áp, có hơi thở tự nhiên · hợp tản văn & tâm lý',
       gender: 'female',
-      pitch: 1.09,
-      rateMul: 0.99,
-      pauseMul: 1.12,
+      pitch: 1.02,
+      rateMul: 0.94,
+      pauseMul: 1.2,
       volume: 1,
-      regions: ['vi-vn', 'en-gb', 'en-us'],
-      hints: ['jenny', 'sonia', 'karen', 'serena', 'ava', 'hoaimy', 'linh'],
-      sampleVi: 'Ngoài khung cửa sổ, cơn mưa đầu mùa vừa chạm nhẹ lên những tán lá xanh.',
-      sampleEn: 'Beyond the garden gate, a new adventure was waiting in the morning light.'
+      regions: ['vi-vn', 'en-us', 'en-gb'],
+      hints: ['hoaimy', 'hoai my', 'linh', 'aria', 'samantha', 'ava', 'allison'],
+      sampleVi: 'Giữa một ngày nhiều tiếng động, mời bạn chậm lại đôi chút, nhấp một ngụm trà ấm và lắng nghe trang sách này.',
+      sampleEn: 'Take a quiet breath, turn the page, and let a warm story unfold at its own gentle pace.'
     },
     {
-      id: 'hoang-quan',
-      name: 'Hoàng Quân',
-      badge: 'Nam · Cổ điển',
-      style: 'Trầm lắng, giàu chiều sâu · hợp văn học kinh điển',
+      id: 'bao-nam',
+      name: 'Bảo Nam',
+      badge: 'Nam · Kịch Tính',
+      style: 'Nội lực, hào sảng, nhấn cao trào · hợp tiên hiệp & tiểu thuyết',
       gender: 'male',
-      pitch: 0.82,
-      rateMul: 0.92,
-      pauseMul: 1.24,
+      pitch: 0.84,
+      rateMul: 1.04,
+      pauseMul: 1.0,
       volume: 1,
       regions: ['vi-vn', 'en-gb', 'en-us'],
-      hints: ['daniel', 'ryan', 'oliver', 'george', 'thomas', 'namminh', 'an'],
-      sampleVi: 'Có những cuốn sách đi qua nhiều năm tháng mà từng lời vẫn nguyên vẹn sức nặng.',
-      sampleEn: 'It is a truth universally acknowledged that a timeless book stays with us forever.'
+      hints: ['namminh', 'nam minh', 'ryan', 'eric', 'daniel', 'oliver', 'an'],
+      sampleVi: 'Kiếm quang vừa lóe lên giữa tầng mây, cả thung lũng rung chuyển trước khí thế kinh người!',
+      sampleEn: 'Thunder rolled across the ridge as the hero stepped forward into the storm.'
     },
     {
       id: 'an-nhien',
       name: 'An Nhiên',
-      badge: 'Nữ · Đọc đêm',
-      style: 'Nhẹ khẽ, thư thái · hợp nghe sách trước giờ ngủ',
+      badge: 'Nữ · Đọc Đêm',
+      style: 'Khẽ khàng, chậm rãi, thư thái · hợp nghe sách trước giờ ngủ',
       gender: 'female',
       pitch: 0.96,
-      rateMul: 0.88,
+      rateMul: 0.87,
       pauseMul: 1.32,
-      volume: 0.9,
+      volume: 0.92,
       regions: ['vi-vn', 'en-au', 'en-us'],
       hints: ['hoaimy', 'linh', 'moira', 'karen', 'tessa', 'samantha'],
-      sampleVi: 'Hãy thả lỏng đôi vai, lắng nghe nhịp thở và để tâm trí nghỉ ngơi bên trang viết.',
+      sampleVi: 'Hãy thả lỏng đôi vai, lắng nghe nhịp thở và để tâm trí nghỉ ngơi bên từng con chữ dịu êm.',
       sampleEn: 'Let the evening grow still, one soft sentence and one peaceful page at a time.'
     },
     {
-      id: 'nam-phong',
-      name: 'Nam Phong',
-      badge: 'Nam · Rõ chữ',
-      style: 'Mạch lạc, dứt khoát · hợp bài viết & nghiên cứu',
+      id: 'ha-my',
+      name: 'Hà My',
+      badge: 'Nữ · Sách Nói',
+      style: 'Trong trẻo, giàu nhịp điệu · hợp truyện ngắn & văn học',
+      gender: 'female',
+      pitch: 1.06,
+      rateMul: 0.97,
+      pauseMul: 1.14,
+      volume: 1,
+      regions: ['vi-vn', 'en-gb', 'en-us'],
+      hints: ['hoaimy', 'jenny', 'sonia', 'karen', 'serena', 'ava', 'linh'],
+      sampleVi: 'Ngoài khung cửa sổ, cơn mưa đầu mùa vừa chạm nhẹ lên những tán lá xanh thẫm.',
+      sampleEn: 'Beyond the garden gate, a new story was waiting in the morning light.'
+    },
+    {
+      id: 'minh-khoi',
+      name: 'Minh Khôi',
+      badge: 'Nam · Sâu Sắc',
+      style: 'Điềm tĩnh, mạch lạc · hợp sách kinh tế, tư duy & nghiên cứu',
       gender: 'male',
-      pitch: 0.94,
-      rateMul: 1.03,
-      pauseMul: 0.95,
+      pitch: 0.92,
+      rateMul: 0.99,
+      pauseMul: 1.06,
       volume: 1,
       regions: ['vi-vn', 'en-us', 'en-gb'],
-      hints: ['namminh', 'eric', 'roger', 'davis', 'alex', 'oliver', 'google uk english male'],
-      sampleVi: 'Đọc chủ động là vừa nắm bắt ý chính, vừa đối chiếu với trải nghiệm của chính mình.',
-      sampleEn: 'Active reading turns information into lasting insight and practical wisdom.'
+      hints: ['namminh', 'christopher', 'roger', 'davis', 'alex', 'oliver'],
+      sampleVi: 'Mỗi thói quen nhỏ được lặp lại kiên nhẫn đều mở ra một hành trình vững vàng.',
+      sampleEn: 'Clear thinking begins when we pause long enough to ask the right question.'
     }
   ];
 
-  // Filter out novelty, joke and robotic formant voices shipped on macOS/desktop OSes.
   const NOVELTY_VOICES = /\b(albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|good news|hysterical|jester|organ|pipe organ|princess|superstar|trinoids|whisper|wobble|zarvox|fred|junior|kathy|ralph|espeak|eloquence|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i;
 
   let voices = [];
+  let neuralStatus = { checked: false, available: false, provider: 'browser' };
   let generation = 0;
   let current = null;
+  let audioEl = null;
+  let currentBlobUrl = '';
+  let audioPrefetch = new Map();
   let pauseTimer = null;
   let status = 'idle';
   let previewingId = '';
@@ -114,15 +120,13 @@
   let index = 0;
   let settings = null;
   let activeElement = null;
-  let message = supported
-    ? 'Chọn một trong 6 giọng đọc truyền cảm rồi bấm Nghe chương này.'
-    : 'Trình duyệt này chưa hỗ trợ đọc thành tiếng. Hãy mở bằng Chrome, Edge hoặc Safari.';
+  let message = 'Chọn một giọng Podcast kể chuyện rồi bấm Nghe chương này.';
 
-  let prefs = { persona: 'ha-my', rate: 1, voiceURI: '', duckAmbient: true };
+  let prefs = { persona: 'minh-quan', rate: 1, voiceURI: '', duckAmbient: true };
   try {
     const saved = JSON.parse(localStorage.getItem('lowf.reader.speech') || '{}');
     if (PERSONAS.some(p => p.id === saved.persona)) prefs.persona = saved.persona;
-    else if (saved.gender === 'male') prefs.persona = 'minh-khoi';
+    else if (saved.gender === 'female') prefs.persona = 'thao-vy';
     if (Number.isFinite(saved.rate)) prefs.rate = Math.max(0.75, Math.min(1.45, Number(saved.rate)));
     if (typeof saved.voiceURI === 'string') prefs.voiceURI = saved.voiceURI;
     if (typeof saved.duckAmbient === 'boolean') prefs.duckAmbient = saved.duckAmbient;
@@ -137,52 +141,56 @@
   const base = value => lang(value).toLowerCase().split('-')[0];
   const plain = value => String(value || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim();
   const personaById = id => PERSONAS.find(p => p.id === id) || PERSONAS[0];
+  const isSupported = () => neuralStatus.available || browserSupported;
 
-  function normalizedName(voice) {
-    return String(voice?.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  async function probeNeuralTTS() {
+    if (neuralStatus.checked) return neuralStatus;
+    neuralStatus.checked = true;
+    try {
+      const res = await fetch('/api/tts', { credentials: 'same-origin' });
+      if (res.ok) {
+        const j = await res.json();
+        neuralStatus = { checked: true, available: !!j.available, provider: j.provider || 'browser' };
+      }
+    } catch {}
+    for (const panel of panels) renderVoices(panel);
+    announce();
+    return neuralStatus;
   }
 
+  function normalizedName(voice) {
+    return String(voice?.name || '').normalize('NFD').replace(/[\u0000-\u036f]/g, '').toLowerCase();
+  }
   function isCleanVoice(voice) {
     if (!voice || typeof voice.name !== 'string' || typeof voice.lang !== 'string') return false;
     return !NOVELTY_VOICES.test(normalizedName(voice));
   }
-
   function genderOf(voice) {
     const name = normalizedName(voice);
     if (/\bfemale\b|\bnu\b/.test(name)) return 'female';
     if (/\bmale\b|\bnam\b/.test(name)) return 'male';
-    if (/\b(hoai\s?my|linh|samantha|ava|allison|susan|zira|hazel|aria|jenny|sonia|libby|michelle|ana|karen|moira|victoria|tessa|fiona|serena|veena|martha|nicky|mai|lan|thao)\b/.test(name)) {
-      return 'female';
-    }
-    if (/\b(nam\s?minh|david|mark|george|guy|christopher|ryan|eric|davis|tony|roger|alex|daniel|thomas|oliver|rishi|aaron|arthur|gordon|minh|quang|hung)\b/.test(name)) {
-      return 'male';
-    }
+    if (/\b(hoai\s?my|linh|samantha|ava|allison|susan|zira|hazel|aria|jenny|sonia|libby|michelle|ana|karen|moira|victoria|tessa|fiona|serena|veena|martha|nicky|mai|lan|thao)\b/.test(name)) return 'female';
+    if (/\b(nam\s?minh|david|mark|george|guy|christopher|ryan|eric|davis|tony|roger|alex|daniel|thomas|oliver|rishi|aaron|arthur|gordon|minh|quang|hung)\b/.test(name)) return 'male';
     if (/^an(?: \(.*\))?$/.test(name)) return 'male';
     return 'unknown';
   }
-
   function qualityScore(voice, persona, targetLang) {
     const name = normalizedName(voice);
     const vLang = String(voice.lang || '').toLowerCase().replace('_', '-');
-    const targetBase = base(targetLang);
-    let score = 0;
-    if (base(vLang) === targetBase) score += 100;
-    else return -1;
-
-    if (/\b(natural|neural)\b/.test(name)) score += 65;
-    else if (/\b(premium|enhanced|siri)\b/.test(name)) score += 48;
-    else if (/\b(online|google)\b/.test(name)) score += 32;
-    else if (voice.localService) score += 18;
+    if (base(vLang) !== base(targetLang)) return -1;
+    let score = 100;
+    if (/\b(natural|neural)\b/.test(name)) score += 70;
+    else if (/\b(premium|enhanced|siri)\b/.test(name)) score += 52;
+    else if (/\b(online|google)\b/.test(name)) score += 34;
+    else if (voice.localService) score += 16;
 
     const vGender = genderOf(voice);
     if (persona) {
       if (vGender === persona.gender) score += 42;
       else if (vGender === 'unknown') score += 8;
       else score -= 18;
-
       const hintIdx = persona.hints.findIndex(h => name.includes(h));
       if (hintIdx >= 0) score += 38 - hintIdx * 3;
-
       const regIdx = persona.regions.indexOf(vLang);
       if (regIdx >= 0) score += 20 - regIdx * 4;
     } else if (vLang === lang(targetLang).toLowerCase()) {
@@ -191,13 +199,12 @@
     if (voice.default) score += 6;
     return score;
   }
-
   function cleanLanguageVoices(language) {
-    const clean = voices.filter(isCleanVoice);
-    const matching = clean.filter(v => base(v.lang) === base(language));
-    return matching.sort((a, b) => qualityScore(b, null, language) - qualityScore(a, null, language) || a.name.localeCompare(b.name));
+    return voices
+      .filter(isCleanVoice)
+      .filter(v => base(v.lang) === base(language))
+      .sort((a, b) => qualityScore(b, null, language) - qualityScore(a, null, language) || a.name.localeCompare(b.name));
   }
-
   function chooseVoice(language, persona) {
     const clean = voices.filter(isCleanVoice);
     if (prefs.voiceURI) {
@@ -208,9 +215,7 @@
       .map(v => ({ voice: v, score: qualityScore(v, persona, language) }))
       .filter(item => item.score >= 0)
       .sort((a, b) => b.score - a.score || a.voice.name.localeCompare(b.voice.name));
-
     if (ranked.length) {
-      // Spread distinct personas across distinct top voices when multiple same-gender voices exist.
       const sameGender = ranked.filter(r => genderOf(r.voice) === persona.gender);
       if (sameGender.length > 1) {
         const personaGroup = PERSONAS.filter(p => p.gender === persona.gender);
@@ -255,7 +260,10 @@
     } catch {}
   }
 
-  function segmentSentences(text, language) {
+  // Rhythmic Podcast Phrasing:
+  // - For Neural AI TTS: groups 2-3 sentences (~380 chars) so the AI delivers natural multi-sentence storytelling cadence.
+  // - For Browser Fallback: splits gracefully at clauses (, ; : — …) to insert human breathing rests instead of flat robot droning.
+  function segmentSentences(text, language, forNeural) {
     const normalized = plain(text).replace(/\r\n?/g, '\n');
     if (!normalized) return [];
     let raw;
@@ -264,25 +272,50 @@
     } catch {
       raw = normalized.match(/[^.!?。！？\n]+[.!?。！？…]*/gu) || [normalized];
     }
+
+    if (forNeural) {
+      const grouped = [];
+      let buf = '';
+      for (const s of raw) {
+        const t = s.trim();
+        if (!t) continue;
+        if (buf && buf.length + t.length + 1 > 440) {
+          grouped.push(buf);
+          buf = t.slice(0, 650);
+        } else {
+          buf += (buf ? ' ' : '') + t;
+        }
+      }
+      if (buf) grouped.push(buf);
+      return grouped;
+    }
+
     const output = [];
     for (const sentence of raw) {
       const trimmed = sentence.trim();
       if (!trimmed) continue;
-      if (trimmed.length <= 190) {
+      if (trimmed.length <= 125) {
         output.push(trimmed);
         continue;
       }
-      // Split long literary sentences gently on clauses (, ; : —) before hard word wrap.
-      const clauses = trimmed.split(/(?<=[,;:\u2014\u2013])\s+/u);
+      const clauses = trimmed.split(/(?<=[,;:\u2014\u2013…])\s+/u);
       let line = '';
       for (const clause of clauses) {
-        for (const word of clause.split(/\s+/u)) {
-          if (!word) continue;
-          if (line && line.length + word.length + 1 > 185) {
-            output.push(line);
-            line = '';
+        if (line && line.length + clause.length + 1 > 125) {
+          output.push(line);
+          line = '';
+        }
+        if (clause.length <= 125) {
+          line += (line ? ' ' : '') + clause;
+        } else {
+          for (const word of clause.split(/\s+/u)) {
+            if (!word) continue;
+            if (line && line.length + word.length + 1 > 125) {
+              output.push(line);
+              line = '';
+            }
+            line += (line ? ' ' : '') + word;
           }
-          line += (line ? ' ' : '') + word;
         }
       }
       if (line) output.push(line);
@@ -293,6 +326,7 @@
   function buildChunks(context) {
     const readerBody = document.getElementById('readerBody');
     const readerOpen = document.getElementById('reader')?.open;
+    const forNeural = neuralStatus.available;
     const result = [];
 
     if (readerOpen && readerBody && !readerBody.hidden && context.type === 'chapters') {
@@ -301,12 +335,13 @@
         const text = plain(el.textContent);
         if (!text) continue;
         const isHeading = el.tagName === 'H2';
-        const parts = segmentSentences(text, context.language);
+        const parts = segmentSentences(text, context.language, forNeural);
         parts.forEach((part, idx) => {
           result.push({
             text: part,
             element: el,
             isHeading,
+            isDialogue: /^[“"‘'—\-–]/.test(part),
             isParagraphEnd: idx === parts.length - 1
           });
         });
@@ -316,12 +351,13 @@
 
     const paragraphs = plain(context.text).split(/\n{2,}/u);
     paragraphs.forEach((para, pIdx) => {
-      const parts = segmentSentences(para, context.language);
+      const parts = segmentSentences(para, context.language, forNeural);
       parts.forEach((part, idx) => {
         result.push({
           text: part,
           element: null,
           isHeading: pIdx === 0 && parts.length === 1 && part.length < 100,
+          isDialogue: /^[“"‘'—\-–]/.test(part),
           isParagraphEnd: idx === parts.length - 1
         });
       });
@@ -332,12 +368,13 @@
   function naturalPauseMs(chunk, persona) {
     if (!chunk) return 0;
     const t = chunk.text.trim();
-    let ms = 180;
-    if (chunk.isHeading) ms = 520;
-    else if (chunk.isParagraphEnd) ms = 390;
-    else if (/[…]$|\.\.\.$/.test(t)) ms = 310;
-    else if (/[?!？！]$/.test(t)) ms = 270;
-    else if (/[;:]$/u.test(t)) ms = 150;
+    let ms = 195;
+    if (chunk.isHeading) ms = 540;
+    else if (chunk.isParagraphEnd) ms = 420;
+    else if (/[…]$|\.\.\.$/.test(t)) ms = 360;
+    else if (/[?!？！]$/.test(t)) ms = 290;
+    else if (/[;:\u2014]$/u.test(t)) ms = 180;
+    else if (/,$/.test(t)) ms = 135;
     return Math.round(ms * (persona?.pauseMul || 1));
   }
 
@@ -360,10 +397,10 @@
       panel.play.textContent =
         status === 'paused' ? 'Tiếp tục nghe' : status === 'playing' && !previewingId ? 'Tạm dừng' : `Nghe giọng ${activePersona.name}`;
       panel.play.setAttribute('aria-label', panel.play.textContent);
-      panel.stop.disabled = !supported || status === 'idle';
+      panel.stop.disabled = !isSupported() || status === 'idle';
       panel.status.textContent = message;
       panel.progress.textContent =
-        chunks.length && status !== 'idle' && !previewingId ? `Câu ${Math.min(index + 1, chunks.length)} / ${chunks.length}` : '';
+        chunks.length && status !== 'idle' && !previewingId ? `Đoạn ${Math.min(index + 1, chunks.length)} / ${chunks.length}` : '';
 
       panel.container.querySelectorAll('[data-speech-persona]').forEach(card => {
         const selected = card.dataset.speechPersona === prefs.persona;
@@ -383,21 +420,35 @@
     );
   }
 
+  function releaseAudio() {
+    if (audioEl) {
+      try { audioEl.pause(); audioEl.removeAttribute('src'); audioEl.load(); } catch {}
+      audioEl.onended = null;
+      audioEl.onerror = null;
+    }
+    if (currentBlobUrl) {
+      try { URL.revokeObjectURL(currentBlobUrl); } catch {}
+      currentBlobUrl = '';
+    }
+    audioPrefetch.clear();
+  }
+
   function stop({ quiet = false } = {}) {
     generation++;
     clearTimeout(pauseTimer);
     pauseTimer = null;
     current = null;
+    releaseAudio();
     chunks = [];
     index = 0;
     settings = null;
     previewingId = '';
     status = 'idle';
     clearHighlight();
-    if (supported) {
+    if (browserSupported) {
       try { synth.cancel(); } catch {}
     }
-    if (!quiet) message = supported ? 'Đã dừng giọng đọc.' : 'Trình duyệt này chưa hỗ trợ đọc thành tiếng.';
+    if (!quiet) message = isSupported() ? 'Đã dừng giọng đọc.' : 'Trình duyệt này chưa hỗ trợ đọc thành tiếng.';
     announce();
   }
 
@@ -405,6 +456,7 @@
     if (token !== generation) return;
     clearTimeout(pauseTimer);
     current = null;
+    releaseAudio();
     previewingId = '';
     status = 'idle';
     clearHighlight();
@@ -415,7 +467,101 @@
     announce();
   }
 
-  function speakNext(token) {
+  // ---- Neural Podcast Audio Fetcher with Cache API & 1-Chunk Lookahead ----
+  async function fetchNeuralBlob(text, personaId, language) {
+    const cacheKey = `/__lowf_tts__/${encodeURIComponent(personaId)}/${encodeURIComponent(language)}/${encodeURIComponent(text)}`;
+    if ('caches' in window) {
+      try {
+        const cache = await caches.open(TTS_CACHE_NAME);
+        const hit = await cache.match(cacheKey);
+        if (hit) return await hit.blob();
+      } catch {}
+    }
+    const res = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, persona: personaId, language })
+    });
+    if (!res.ok) {
+      const err = new Error('Neural TTS unavailable');
+      err.status = res.status;
+      throw err;
+    }
+    const clone = res.clone();
+    const blob = await res.blob();
+    if ('caches' in window && blob.size > 512) {
+      caches.open(TTS_CACHE_NAME).then(c => c.put(cacheKey, clone)).catch(() => {});
+    }
+    return blob;
+  }
+
+  function getOrPrefetchAudio(chunkIdx, personaId, language) {
+    const ch = chunks[chunkIdx];
+    if (!ch) return null;
+    const key = `${chunkIdx}:${personaId}`;
+    if (audioPrefetch.has(key)) return audioPrefetch.get(key);
+    const p = fetchNeuralBlob(ch.text, personaId, language);
+    audioPrefetch.set(key, p);
+    return p;
+  }
+
+  async function speakNextNeural(token) {
+    if (token !== generation || status !== 'playing') return;
+    if (index >= chunks.length) {
+      finish(token);
+      return;
+    }
+    const chunk = chunks[index];
+    const persona = settings.persona;
+    if (!settings.isSample) highlightChunk(chunk);
+
+    // Prefetch next chunk immediately in parallel for 0ms seamless podcast flow!
+    if (index + 1 < chunks.length) {
+      getOrPrefetchAudio(index + 1, persona.id, settings.language)?.catch(() => {});
+    }
+
+    try {
+      const blob = await getOrPrefetchAudio(index, persona.id, settings.language);
+      if (token !== generation || status !== 'playing') return;
+      if (!audioEl) {
+        audioEl = new Audio();
+        audioEl.playsInline = true;
+      }
+      if (currentBlobUrl) { try { URL.revokeObjectURL(currentBlobUrl); } catch {} }
+      currentBlobUrl = URL.createObjectURL(blob);
+      audioEl.src = currentBlobUrl;
+      audioEl.playbackRate = Math.max(0.75, Math.min(1.5, settings.rate));
+      audioEl.volume = persona?.volume ?? 1;
+      audioEl.onended = () => {
+        if (token !== generation) return;
+        const delay = settings.isSample ? 0 : Math.round(naturalPauseMs(chunk, persona) * 0.65);
+        index++;
+        announce();
+        if (status === 'playing') {
+          if (delay > 0 && index < chunks.length) pauseTimer = setTimeout(() => speakNextNeural(token), delay);
+          else speakNextNeural(token);
+        }
+      };
+      audioEl.onerror = () => {
+        if (token !== generation) return;
+        speakNextBrowser(token);
+      };
+      await audioEl.play();
+    } catch {
+      if (token !== generation) return;
+      // Seamless automatic fallback to rhythmic browser voice if neural quota/network hiccups
+      if (browserSupported) {
+        neuralStatus.available = false;
+        speakNextBrowser(token);
+      } else {
+        stop({ quiet: true });
+        message = 'Chưa tải được âm thanh AI lúc này. Hãy thử lại sau giây lát.';
+        announce();
+      }
+    }
+  }
+
+  function speakNextBrowser(token) {
     if (token !== generation || status !== 'playing') return;
     if (index >= chunks.length) {
       finish(token);
@@ -426,16 +572,23 @@
     const utterance = new SpeechSynthesisUtterance(chunk.text);
     utterance.lang = settings.language;
 
-    // Subtle expressive contour for headings, questions and contemplative endings.
+    // Expressive podcast prosody contour (headings, dialogue, questions, dramatic pauses)
     let rate = settings.rate * (persona?.rateMul || 1);
     let pitch = persona?.pitch || 1;
     if (chunk.isHeading) {
-      rate *= 0.93;
-      pitch = Math.max(0.75, pitch - 0.02);
+      rate *= 0.91;
+      pitch = Math.max(0.75, pitch - 0.03);
+    } else if (chunk.isDialogue) {
+      pitch = Math.min(1.22, pitch + 0.035);
+      rate *= 1.02;
     } else if (/\?$/.test(chunk.text)) {
-      pitch = Math.min(1.25, pitch + 0.03);
+      pitch = Math.min(1.25, pitch + 0.04);
+    } else if (/!$/.test(chunk.text)) {
+      rate *= 1.04;
+      pitch = Math.min(1.24, pitch + 0.03);
     } else if (/[…]$|\.\.\.$/.test(chunk.text)) {
-      rate *= 0.95;
+      rate *= 0.92;
+      pitch = Math.max(0.75, pitch - 0.02);
     }
     utterance.rate = Math.max(0.65, Math.min(1.6, Number(rate.toFixed(2))));
     utterance.pitch = Math.max(0.7, Math.min(1.3, Number(pitch.toFixed(2))));
@@ -452,11 +605,8 @@
       index++;
       announce();
       if (status === 'playing') {
-        if (delay > 0 && index < chunks.length) {
-          pauseTimer = setTimeout(() => speakNext(token), delay);
-        } else {
-          speakNext(token);
-        }
+        if (delay > 0 && index < chunks.length) pauseTimer = setTimeout(() => speakNextBrowser(token), delay);
+        else speakNextBrowser(token);
       }
     };
 
@@ -468,11 +618,7 @@
       message =
         code === 'not-allowed'
           ? 'Trình duyệt cần thao tác chạm trực tiếp để phát âm thanh. Hãy bấm Nghe một lần nữa.'
-          : code === 'language-unavailable' || code === 'voice-unavailable'
-            ? 'Thiết bị chưa cài gói giọng cho ngôn ngữ này. Bạn có thể đổi giọng trong mục Nâng cao.'
-            : code === 'network'
-              ? 'Giọng đọc trực tuyến cần kết nối mạng ổn định. Hãy kiểm tra mạng hoặc thử lại.'
-              : 'Chưa phát được giọng đọc trên thiết bị này. Hãy thử một giọng khác bên trên.';
+          : 'Chưa phát được giọng đọc trên thiết bị này. Hãy thử một giọng khác bên trên.';
       announce();
     };
 
@@ -486,7 +632,7 @@
   }
 
   function startChunks(nextChunks, language, persona, { isSample = false } = {}) {
-    if (!supported) {
+    if (!isSupported()) {
       announce();
       return false;
     }
@@ -496,7 +642,7 @@
       return false;
     }
     stop({ quiet: true });
-    const voice = chooseVoice(language, persona);
+    const voice = browserSupported ? chooseVoice(language, persona) : null;
     chunks = nextChunks;
     index = 0;
     previewingId = isSample ? persona.id : '';
@@ -508,12 +654,15 @@
       isSample
     };
     status = 'playing';
-    const voiceNote = voice ? ` (${voice.name.replace(/\s*Online \(Natural\).*/i, ' Neural')})` : '';
+    const engineTag = neuralStatus.available
+      ? ` · 🎙️ AI Podcast (${neuralStatus.provider.toUpperCase()})`
+      : voice ? ` (${voice.name.replace(/\s*Online \(Natural\).*/i, ' Neural')})` : '';
     message = isSample
-      ? `Đang nghe thử giọng ${persona.name}${voiceNote}…`
-      : `Đang đọc truyền cảm cùng ${persona.name}${voiceNote}.`;
+      ? `Đang nghe thử giọng ${persona.name}${engineTag}…`
+      : `Đang kể chuyện cùng ${persona.name}${engineTag}.`;
     announce();
-    speakNext(generation);
+    if (neuralStatus.available) speakNextNeural(generation);
+    else speakNextBrowser(generation);
     return true;
   }
 
@@ -528,24 +677,32 @@
     const context = contextFor(panel);
     const isEn = base(context.language) === 'en';
     const sampleText = isEn ? persona.sampleEn : persona.sampleVi;
-    startChunks([{ text: sampleText, element: null, isHeading: false, isParagraphEnd: true }], isEn ? 'en-US' : 'vi-VN', persona, { isSample: true });
+    startChunks([{ text: sampleText, element: null, isHeading: false, isDialogue: false, isParagraphEnd: true }], isEn ? 'en-US' : 'vi-VN', persona, { isSample: true });
   }
 
   function toggle(panel) {
     if (status === 'playing' && !previewingId) {
       status = 'paused';
       clearTimeout(pauseTimer);
-      try { synth.pause(); } catch {}
-      message = 'Đã tạm dừng. Bấm Tiếp tục nghe để đọc nối tiếp câu đang dở.';
+      if (neuralStatus.available && audioEl) {
+        try { audioEl.pause(); } catch {}
+      } else if (browserSupported) {
+        try { synth.pause(); } catch {}
+      }
+      message = 'Đã tạm dừng. Bấm Tiếp tục nghe để đọc nối tiếp đoạn đang dở.';
       announce();
       return;
     }
     if (status === 'paused') {
       status = 'playing';
-      message = `Đang tiếp tục đọc cùng ${personaById(prefs.persona).name}.`;
-      try { synth.resume(); } catch {}
+      message = `Đang tiếp tục kể chuyện cùng ${personaById(prefs.persona).name}.`;
+      if (neuralStatus.available && audioEl && audioEl.src) {
+        audioEl.play().catch(() => speakNextNeural(generation));
+      } else {
+        try { synth.resume(); } catch {}
+        if (!current) speakNextBrowser(generation);
+      }
       announce();
-      if (!current) speakNext(generation);
       return;
     }
     const context = contextFor(panel);
@@ -554,19 +711,20 @@
   }
 
   function availability(language) {
-    if (!supported) return message;
+    if (neuralStatus.available) {
+      return `🎙️ Đã bật giọng AI Podcast chân thực (${neuralStatus.provider.toUpperCase()}) · ngắt nghỉ có hơi thở & tô sáng đoạn đang đọc.`;
+    }
+    if (!browserSupported) return message;
     const local = cleanLanguageVoices(language);
-    const langLabel = base(language) === 'en' ? 'tiếng Anh' : base(language) === 'vi' ? 'tiếng Việt' : language;
-    if (!voices.length) return 'Trình duyệt đang tải giọng đọc tự nhiên trên thiết bị…';
-    if (!local.length) return `Thiết bị chưa có sẵn giọng ${langLabel}; hệ thống sẽ dùng giọng gần nhất. Bạn có thể mở bằng Edge hoặc Safari để có giọng Neural tự nhiên.`;
+    const langLabel = base(language) === 'en' ? 'tiếng Anh' : 'tiếng Việt';
     const hasNeural = local.some(v => /\b(natural|neural|premium|enhanced|siri|online)\b/i.test(v.name));
     return hasNeural
-      ? `Đã kết nối giọng đọc tự nhiên (${langLabel}) · ngắt nghỉ theo câu & tô sáng đoạn đang đọc.`
-      : `Đã lọc giọng đọc rõ ràng cho ${langLabel} · tự động ngắt nhịp truyền cảm theo dấu câu.`;
+      ? `Đã tối ưu nhịp ngắt nghỉ kể chuyện (${langLabel}). Gắn thêm GEMINI_API_KEY miễn phí trên Cloudflare để mở khoá giọng AI Podcast chân thực 100%.`
+      : `Đang dùng bộ đọc ngắt nhịp tự nhiên trên máy (${langLabel}). Gắn GEMINI_API_KEY miễn phí (Google AI Studio) trên Cloudflare để bật giọng kể chuyện Podcast như người thật.`;
   }
 
   function updateVoices() {
-    if (!supported) return;
+    if (!browserSupported) return;
     try {
       voices = synth
         .getVoices()
@@ -585,7 +743,9 @@
     select.replaceChildren();
     const auto = document.createElement('option');
     auto.value = '';
-    auto.textContent = 'Tự động phối hợp theo giọng đọc đã chọn (Khuyên dùng)';
+    auto.textContent = neuralStatus.available
+      ? `🎙️ Tự động dùng AI Podcast (${neuralStatus.provider.toUpperCase()})`
+      : 'Tự động phối hợp giọng ngắt nhịp tốt nhất (Khuyên dùng)';
     select.append(auto);
     for (const voice of matching) {
       const option = document.createElement('option');
@@ -593,11 +753,9 @@
       option.textContent = `${voice.name} · ${voice.lang}`;
       select.append(option);
     }
-    if (prefs.voiceURI && !matching.some(v => v.voiceURI === prefs.voiceURI)) {
-      prefs.voiceURI = '';
-    }
+    if (prefs.voiceURI && !matching.some(v => v.voiceURI === prefs.voiceURI)) prefs.voiceURI = '';
     select.value = prefs.voiceURI;
-    select.disabled = !supported || matching.length === 0;
+    select.disabled = !browserSupported || matching.length === 0;
     panel.help.textContent = availability(context.language);
   }
 
@@ -626,10 +784,10 @@
     ).join('');
 
     container.innerHTML = `<div class="speech-panel">
-      <div class="speech-personas" role="group" aria-label="6 giọng đọc sách tuyển chọn">${cardsHTML}</div>
+      <div class="speech-personas" role="group" aria-label="6 giọng Podcast đọc sách">${cardsHTML}</div>
       <div class="speech-controls">
         <label class="speech-field">
-          <span>Nhịp đọc <output data-speech="rate-label">${prefs.rate}×</output></span>
+          <span>Nhịp kể chuyện <output data-speech="rate-label">${prefs.rate}×</output></span>
           <input data-speech="rate" type="range" min="0.75" max="1.45" step="0.05" value="${prefs.rate}" aria-label="Tốc độ đọc thành tiếng">
         </label>
         <label class="speech-duck-toggle">
@@ -655,21 +813,11 @@
 
     const q = name => container.querySelector(`[data-speech="${name}"]`);
     const panel = {
-      container,
-      getContext,
-      voices: q('voice'),
-      rate: q('rate'),
-      rateLabel: q('rate-label'),
-      duck: q('duck'),
-      play: q('play'),
-      stop: q('stop'),
-      status: q('status'),
-      progress: q('progress'),
-      help: q('help')
+      container, getContext,
+      voices: q('voice'), rate: q('rate'), rateLabel: q('rate-label'),
+      duck: q('duck'), play: q('play'), stop: q('stop'),
+      status: q('status'), progress: q('progress'), help: q('help')
     };
-
-    panel.play.disabled = !supported;
-    panel.rate.disabled = !supported;
 
     const onClick = event => {
       const personaBtn = event.target.closest('[data-speech-persona]');
@@ -685,14 +833,15 @@
           if (built.length) {
             stop({ quiet: true });
             const persona = personaById(prefs.persona);
-            const voice = chooseVoice(context.language, persona);
+            const voice = browserSupported ? chooseVoice(context.language, persona) : null;
             chunks = built;
             index = Math.min(currentIndex, built.length - 1);
             settings = { language: voice?.lang || context.language, voice, persona, rate: prefs.rate, isSample: false };
             status = 'playing';
             message = `Đã chuyển sang giọng ${persona.name}.`;
             announce();
-            speakNext(generation);
+            if (neuralStatus.available) speakNextNeural(generation);
+            else speakNextBrowser(generation);
             return;
           }
         }
@@ -700,26 +849,17 @@
         return;
       }
       const previewBtn = event.target.closest('[data-speech-preview]');
-      if (previewBtn) {
-        previewPersona(previewBtn.dataset.speechPreview, panel);
-      }
+      if (previewBtn) previewPersona(previewBtn.dataset.speechPreview, panel);
     };
-    const onVoice = () => {
-      prefs.voiceURI = panel.voices.value;
-      persist();
-      renderVoices(panel);
-    };
+    const onVoice = () => { prefs.voiceURI = panel.voices.value; persist(); renderVoices(panel); };
     const onRate = () => {
       prefs.rate = Number(panel.rate.value);
       if (settings) settings.rate = prefs.rate;
+      if (audioEl) audioEl.playbackRate = Math.max(0.75, Math.min(1.5, prefs.rate));
       panel.rateLabel.textContent = prefs.rate + '×';
       persist();
     };
-    const onDuck = () => {
-      prefs.duckAmbient = panel.duck.checked;
-      persist();
-      announce();
-    };
+    const onDuck = () => { prefs.duckAmbient = panel.duck.checked; persist(); announce(); };
     const onPlay = () => toggle(panel);
     const onStop = () => stop();
 
@@ -731,10 +871,7 @@
     panel.stop.addEventListener('click', onStop);
 
     panel.controls = {
-      refresh() {
-        renderVoices(panel);
-        announce();
-      },
+      refresh() { renderVoices(panel); announce(); },
       destroy() {
         panels.delete(panel);
         instances.delete(container);
@@ -751,15 +888,17 @@
     panels.add(panel);
     instances.set(container, panel);
     updateVoices();
+    void probeNeuralTTS();
     renderVoices(panel);
     announce();
     return panel.controls;
   }
 
-  if (supported) {
+  if (browserSupported) {
     synth.addEventListener?.('voiceschanged', updateVoices);
     updateVoices();
   }
+  void probeNeuralTTS();
 
   window.LowfSpeech = {
     mount,
@@ -768,7 +907,7 @@
       const targetLang = language === 'en' ? 'en-US' : language === 'vi' ? 'vi-VN' : lang(language);
       const persona = personaById(prefs.persona);
       return startChunks(
-        [{ text: plain(text).slice(0, 500), element: null, isHeading: false, isParagraphEnd: true }],
+        [{ text: plain(text).slice(0, 500), element: null, isHeading: false, isDialogue: false, isParagraphEnd: true }],
         targetLang,
         persona,
         { isSample: true }

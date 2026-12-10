@@ -68,8 +68,7 @@
     santa: { x: -280, speed: 2.2, yBase: 58 },
     heroCanvas: null,
     heroCtx: null,
-    widgetCanvas: null,
-    widgetCtx: null,
+    widgetPairs: [],
     treeSprites: { light: null, dark: null },
     music: { ctx: null, playing: false, songIdx: 0, noteIdx: 0, timer: 0, libNoteTimer: 0 }
   };
@@ -187,21 +186,24 @@
   }
 
   function updateTreeBadge() {
-    const badge = document.querySelector('.season-stage-widget .season-stage-badge');
-    if (!badge || !isChristmasActive()) return;
+    if (!isChristmasActive()) return;
+    const badges = document.querySelectorAll('.season-stage-widget .season-stage-badge');
+    if (!badges.length) return;
     const br = window.LowfChristmasBridge;
     const libPlaying = !!br?.isLibraryTrackPlaying?.();
-    if (libPlaying) {
-      const title = br?.getTrackTitle?.() || 'Nhạc Giáng Sinh';
-      badge.textContent = `🎵 ${title} · Bấm cây để tắt`;
-      badge.classList.add('xmas-music-live');
-    } else if (st.music.playing) {
-      badge.textContent = `🎵 ${SONGS[st.music.songIdx].name} · Bấm cây để tắt`;
-      badge.classList.add('xmas-music-live');
-    } else {
-      badge.textContent = '🎄 Cây Thông Noel 3D · 🎵 Bấm phát nhạc';
-      badge.classList.remove('xmas-music-live');
-    }
+    badges.forEach(badge => {
+      if (libPlaying) {
+        const title = br?.getTrackTitle?.() || 'Nhạc Giáng Sinh';
+        badge.textContent = `🎵 ${title} · Bấm cây để tắt`;
+        badge.classList.add('xmas-music-live');
+      } else if (st.music.playing) {
+        badge.textContent = `🎵 ${SONGS[st.music.songIdx].name} · Bấm cây để tắt`;
+        badge.classList.add('xmas-music-live');
+      } else {
+        badge.textContent = '🎄 Cây Thông Noel 3D · 🎵 Bấm phát nhạc';
+        badge.classList.remove('xmas-music-live');
+      }
+    });
   }
 
   function toggleTreeMusic() {
@@ -802,7 +804,7 @@
   function mountCanvases() {
     if (!isChristmasActive()) {
       document.querySelectorAll('.xmas-hero-canvas,.xmas-widget-canvas,.xmas-hotspot-tree,.xmas-hotspot-gift').forEach(el => el.remove());
-      st.heroCanvas = null; st.heroCtx = null; st.widgetCanvas = null; st.widgetCtx = null;
+      st.heroCanvas = null; st.heroCtx = null; st.widgetPairs = [];
       return;
     }
     const hero = document.querySelector('.hero');
@@ -831,23 +833,27 @@
     st.heroCanvas = hero?.querySelector('.xmas-hero-canvas') || null;
     st.heroCtx = st.heroCanvas ? st.heroCanvas.getContext('2d') : null;
 
-    const stageBox = document.querySelector('.season-stage-widget .season-stage-box');
-    if (stageBox && !stageBox.querySelector('.xmas-widget-canvas')) {
-      const wc = document.createElement('canvas');
-      wc.className = 'xmas-widget-canvas';
-      wc.title = 'Bấm vào Cây Thông để phát / tắt nhạc Giáng Sinh';
-      wc.addEventListener('click', toggleTreeMusic);
-      stageBox.insertBefore(wc, stageBox.firstChild);
-    }
-    st.widgetCanvas = stageBox?.querySelector('.xmas-widget-canvas') || null;
-    st.widgetCtx = st.widgetCanvas ? st.widgetCanvas.getContext('2d') : null;
+    st.widgetPairs = [];
+    document.querySelectorAll('.season-stage-widget .season-stage-box').forEach(stageBox => {
+      let wc = stageBox.querySelector('.xmas-widget-canvas');
+      if (!wc) {
+        wc = document.createElement('canvas');
+        wc.className = 'xmas-widget-canvas';
+        wc.title = 'Bấm vào Cây Thông để phát / tắt nhạc Giáng Sinh';
+        wc.addEventListener('click', toggleTreeMusic);
+        stageBox.insertBefore(wc, stageBox.firstChild);
+      }
+      const wctx = wc.getContext('2d');
+      if (wctx) st.widgetPairs.push({ canvas: wc, ctx: wctx });
+    });
 
-    const badge = document.querySelector('.season-stage-widget .season-stage-badge');
-    if (badge && !badge.dataset.xmasBound) {
-      badge.dataset.xmasBound = '1';
-      badge.style.cursor = 'pointer';
-      badge.addEventListener('click', toggleTreeMusic);
-    }
+    document.querySelectorAll('.season-stage-widget .season-stage-badge').forEach(badge => {
+      if (!badge.dataset.xmasBound) {
+        badge.dataset.xmasBound = '1';
+        badge.style.cursor = 'pointer';
+        badge.addEventListener('click', toggleTreeMusic);
+      }
+    });
     updateTreeBadge();
     resizeCanvases();
   }
@@ -862,12 +868,13 @@
         st.heroCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
     }
-    if (st.widgetCanvas && st.widgetCtx && st.widgetCanvas.parentElement) {
-      const r = st.widgetCanvas.parentElement.getBoundingClientRect();
+    for (const pair of st.widgetPairs) {
+      if (!pair.canvas.parentElement) continue;
+      const r = pair.canvas.parentElement.getBoundingClientRect();
       if (r.width > 40 && r.height > 40) {
-        st.widgetCanvas.width = Math.round(r.width * dpr);
-        st.widgetCanvas.height = Math.round(r.height * dpr);
-        st.widgetCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        pair.canvas.width = Math.round(r.width * dpr);
+        pair.canvas.height = Math.round(r.height * dpr);
+        pair.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
     }
   }
@@ -948,14 +955,20 @@
       }
     }
 
-    if (st.widgetCanvas && st.widgetCtx && st.widgetCanvas.parentElement) {
-      const wRect = st.widgetCanvas.parentElement.getBoundingClientRect();
+    for (const pair of st.widgetPairs) {
+      if (!pair.canvas.parentElement) continue;
+      const wRect = pair.canvas.parentElement.getBoundingClientRect();
       const ww = wRect.width;
       const wh = wRect.height;
       if (ww > 40 && wh > 40 && wRect.bottom > 0 && wRect.top < window.innerHeight) {
-        if (Math.abs(st.widgetCanvas.width / Math.min(window.devicePixelRatio || 1, 2) - ww) > 6) resizeCanvases();
-        st.widgetCtx.clearRect(0, 0, ww, wh);
-        drawWidgetVillage(st.widgetCtx, ww, wh, t, tiltX, light);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        if (Math.abs(pair.canvas.width / dpr - ww) > 6 || Math.abs(pair.canvas.height / dpr - wh) > 6) {
+          pair.canvas.width = Math.round(ww * dpr);
+          pair.canvas.height = Math.round(wh * dpr);
+          pair.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        pair.ctx.clearRect(0, 0, ww, wh);
+        drawWidgetVillage(pair.ctx, ww, wh, t, tiltX, light);
       }
     }
   }
