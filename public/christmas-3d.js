@@ -106,10 +106,6 @@
     r: 0.9 + Math.random() * 1.8, vy: 0.0014 + Math.random() * 0.0022
   }));
 
-  function isMobileLite() {
-    return window.innerWidth <= 767;
-  }
-
   function isChristmasActive() {
     return document.documentElement.dataset.season === 'christmas';
   }
@@ -191,23 +187,17 @@
 
   function updateTreeBadge() {
     if (!isChristmasActive()) return;
-    const br = window.LowfChristmasBridge;
-    const libPlaying = !!br?.isLibraryTrackPlaying?.();
-    const playingText = libPlaying
-      ? `🎵 ${br?.getTrackTitle?.() || 'Nhạc Giáng Sinh'} · Tắt`
-      : st.music.playing
-        ? `🎵 ${SONGS[st.music.songIdx].name} · Tắt`
-        : '';
-    const mBtn = document.getElementById('mobileXmasMusicBtn');
-    if (mBtn) {
-      mBtn.textContent = playingText || '🎵 Nhạc Cây Thông';
-      mBtn.classList.toggle('xmas-music-live', !!playingText);
-    }
     const badges = document.querySelectorAll('.season-stage-widget .season-stage-badge');
     if (!badges.length) return;
+    const br = window.LowfChristmasBridge;
+    const libPlaying = !!br?.isLibraryTrackPlaying?.();
     badges.forEach(badge => {
-      if (playingText) {
-        badge.textContent = playingText;
+      if (libPlaying) {
+        const title = br?.getTrackTitle?.() || 'Nhạc Giáng Sinh';
+        badge.textContent = `🎵 ${title} · Bấm cây để tắt`;
+        badge.classList.add('xmas-music-live');
+      } else if (st.music.playing) {
+        badge.textContent = `🎵 ${SONGS[st.music.songIdx].name} · Bấm cây để tắt`;
         badge.classList.add('xmas-music-live');
       } else {
         badge.textContent = '🎄 Cây Thông Noel 3D · 🎵 Bấm phát nhạc';
@@ -812,10 +802,9 @@
   }
 
   function mountCanvases() {
-    if (!isChristmasActive() || isMobileLite()) {
+    if (!isChristmasActive()) {
       document.querySelectorAll('.xmas-hero-canvas,.xmas-widget-canvas,.xmas-hotspot-tree,.xmas-hotspot-gift').forEach(el => el.remove());
       st.heroCanvas = null; st.heroCtx = null; st.widgetPairs = [];
-      bindMobileFestiveBar();
       return;
     }
     const hero = document.querySelector('.hero');
@@ -890,11 +879,18 @@
     }
   }
 
+  let scrollPauseUntil = 0;
+  window.addEventListener('scroll', () => {
+    if (window.innerWidth <= 767) scrollPauseUntil = performance.now() + 140;
+  }, { passive: true });
+
   function loop(now) {
     if (!isChristmasActive()) { st.raf = 0; return; }
     st.raf = requestAnimationFrame(loop);
     if (document.hidden || document.querySelector('#reader[open]')) return;
-    if (now - st.lastFrame < 32) return; // Smooth ~30 FPS cap saves 50%+ GPU/battery
+    if (now < scrollPauseUntil) return; // Pause canvas paint while finger-scrolling on mobile
+    const minFrameMs = window.innerWidth <= 767 ? 50 : 32; // 20 FPS on phone, 30 FPS on desktop
+    if (now - st.lastFrame < minFrameMs) return;
     st.lastFrame = now;
 
     const t = (now - st.t0) / 1000;
@@ -984,23 +980,9 @@
     }
   }
 
-  function bindMobileFestiveBar() {
-    const musicBtn = document.getElementById('mobileXmasMusicBtn');
-    if (musicBtn && !musicBtn.dataset.bound) {
-      musicBtn.dataset.bound = '1';
-      musicBtn.addEventListener('click', toggleTreeMusic);
-    }
-    const giftBtn = document.getElementById('mobileXmasGiftBtn');
-    if (giftBtn && !giftBtn.dataset.bound) {
-      giftBtn.dataset.bound = '1';
-      giftBtn.addEventListener('click', triggerGiftSurprise);
-    }
-    updateTreeBadge();
-  }
-
   function sync() {
-    if (!isChristmasActive() || isMobileLite()) {
-      if (!isChristmasActive()) stopMusicBox();
+    if (!isChristmasActive()) {
+      stopMusicBox();
       mountCanvases();
       if (st.raf) { cancelAnimationFrame(st.raf); st.raf = 0; }
       return;
@@ -1026,14 +1008,7 @@
     }
   }, { passive: true });
 
-  window.LowfChristmas3D = {
-    sync,
-    toggleTreeMusic,
-    triggerGiftSurprise,
-    updateTreeBadge,
-    stopMusicBox,
-    isMusicPlaying: () => !!(st.music.playing || window.LowfChristmasBridge?.isLibraryTrackPlaying?.())
-  };
+  window.LowfChristmas3D = { sync, toggleTreeMusic, triggerGiftSurprise, updateTreeBadge, stopMusicBox };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(sync, 250));
   else setTimeout(sync, 250);
 })();
