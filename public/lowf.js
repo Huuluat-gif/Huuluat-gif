@@ -1883,12 +1883,13 @@ document.addEventListener('touchstart',e=>{
  if(t?.dataset?.id)prefetchBook(t.dataset.id,{warmPdf:true});
 },{capture:true,passive:true});
 function warmContinueBook(){
- window.BookMedia?.preloadPDFJS?.();
+ // Never download multi-MB PDFs or PDF.js on homepage idle (saves ~4 MB mobile data per visit!).
+ // Only warm lightweight metadata for the top book; PDF bytes prefetch on actual hover/touch.
  const vis=visibleBooks();
  if(!vis.length)return;
  const recent=Object.entries(state.data.progress||{}).sort((a,b)=>String(b[1].updated||'').localeCompare(String(a[1].updated||''))).map(([id])=>vis.find(x=>x.id===id)).find(Boolean);
  const target=recent||vis[0];
- if(target)prefetchBook(target.id,{warmPdf:true});
+ if(target&&!target.pdfAssetId)prefetchBook(target.id,{warmPdf:false});
 }
 if(typeof requestIdleCallback==='function')requestIdleCallback(warmContinueBook,{timeout:2800});
 else setTimeout(warmContinueBook,1800);

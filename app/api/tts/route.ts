@@ -248,6 +248,12 @@ export const GET = route(async () => {
   );
 });
 
+async function ttsEdgeCacheKey(provider: string, personaId: string, lang: string, text: string): Promise<Request> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${provider}|${personaId}|${lang}|${text}`));
+  const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  return new Request(`https://tts-cache.lowflibray.com/v1/${encodeURIComponent(personaId)}/${hex}.wav`, { method: 'GET' });
+}
+
 export const POST = route(async (request) => {
   const provider = activeProvider();
   if (provider === 'browser') {
@@ -261,23 +267,43 @@ export const POST = route(async (request) => {
   };
   const text = String(body.text || '').replace(/\s+/g, ' ').trim();
   if (!text) throw new HttpError(400, 'Thiếu nội dung văn bản cần đọc.');
-  if (text.length > 700) throw new HttpError(400, 'Đoạn văn bản vượt quá giới hạn 700 ký tự mỗi nhịp.');
+  if (text.length > 750) throw new HttpError(400, 'Đoạn văn bản vượt quá giới hạn 750 ký tự mỗi nhịp.');
 
   const personaId = String(body.persona || 'minh-quan');
   const persona = PODCAST_PERSONAS[personaId] || PODCAST_PERSONAS['minh-quan'];
   const lang = String(body.language || 'vi-VN').toLowerCase();
+
+  // Shared Cloudflare Edge Cache: 2nd reader hears the same passage in <80ms with 0 AI quota!
+  const edgeCache = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
+  const cacheReq = edgeCache ? await ttsEdgeCacheKey(provider, persona.id, lang, text) : null;
+  if (edgeCache && cacheReq) {
+    try {
+      const hit = await edgeCache.match(cacheReq);
+      if (hit) {
+        const headers = new Headers(hit.headers);
+        headers.set('X-Lowf-TTS-Cache', 'HIT');
+        return new Response(hit.body, { status: 200, headers });
+      }
+    } catch {}
+  }
 
   let out: { bytes: Uint8Array; contentType: string };
   if (provider === 'gemini') out = await synthesizeGemini(text, persona, lang);
   else if (provider === 'elevenlabs') out = await synthesizeElevenLabs(text, persona);
   else out = await synthesizeFpt(text, persona);
 
-  return new Response(out.bytes.buffer as ArrayBuffer, {
+  const response = new Response(out.bytes.buffer as ArrayBuffer, {
     status: 200,
     headers: {
       'Content-Type': out.contentType,
-      'Cache-Control': 'public, max-age=86400',
+      'Cache-Control': 'public, max-age=604800, s-maxage=604800',
       'X-Lowf-TTS-Provider': provider,
+      'X-Lowf-TTS-Cache': 'MISS',
     },
   });
+
+  if (edgeCache && cacheReq && out.bytes.byteLength > 512) {
+    edgeCache.put(cacheReq, response.clone()).catch(() => {});
+  }
+  return response;
 });

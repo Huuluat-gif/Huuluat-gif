@@ -33,19 +33,14 @@ async function loadPublicCatalog() {
             'format', c.data->'format',
             'price', c.data->'price',
             'saleEnabled', c.data->'saleEnabled',
-            'description', c.data->'description',
             'cover', c.data->'cover',
             'coverAssetId', c.data->'coverAssetId',
             'pdfAssetId', c.data->'pdfAssetId',
             'access', c.data->'access',
             'language', c.data->'language',
-            'sourceUrl', c.data->'sourceUrl',
-            'licenseLabel', c.data->'licenseLabel',
             'sortOrder', c.data->'sortOrder',
             'pageCount', c.data->'pageCount',
-            'fileBytes', c.data->'fileBytes',
-            'copyrightStatus', c.data->'copyrightStatus',
-            'coverSource', c.data->'coverSource'
+            'fileBytes', c.data->'fileBytes'
           ))
           ELSE c.data
         END AS data,

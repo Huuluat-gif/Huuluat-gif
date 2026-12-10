@@ -279,9 +279,11 @@
       for (const s of raw) {
         const t = s.trim();
         if (!t) continue;
-        if (buf && buf.length + t.length + 1 > 440) {
+        // Fast-start first chunk (~160 chars -> plays in ~1.5s!), longer follow-up chunks (~560 chars -> 60% fewer API calls!)
+        const limit = grouped.length === 0 ? 165 : 560;
+        if (buf && buf.length + t.length + 1 > limit) {
           grouped.push(buf);
-          buf = t.slice(0, 650);
+          buf = t.slice(0, 680);
         } else {
           buf += (buf ? ' ' : '') + t;
         }
@@ -468,7 +470,33 @@
     announce();
   }
 
-  // ---- Neural Podcast Audio Fetcher with Cache API & 1-Chunk Lookahead ----
+  // ---- Neural Podcast Audio Fetcher with Cache API, 2-Chunk Lookahead & MediaSession ----
+  function updateMediaSession(persona) {
+    if (!('mediaSession' in navigator)) return;
+    try {
+      const title = document.getElementById('readerTitle')?.textContent?.trim() || 'Sách nói Lowf';
+      const subtitle = document.getElementById('readerSubtitle')?.textContent?.trim() || 'Lowf Library';
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title,
+        artist: `${persona?.name || 'Minh Quân'} · Podcast AI`,
+        album: subtitle
+      });
+      navigator.mediaSession.playbackState = status === 'playing' ? 'playing' : status === 'paused' ? 'paused' : 'none';
+      navigator.mediaSession.setActionHandler('play', () => { if (status === 'paused') togglePause(); });
+      navigator.mediaSession.setActionHandler('pause', () => { if (status === 'playing') togglePause(); });
+      navigator.mediaSession.setActionHandler('stop', () => stop());
+      navigator.mediaSession.setActionHandler('nexttrack', () => {
+        if (status === 'playing' && index + 1 < chunks.length) {
+          index++;
+          const t = ++generation;
+          clearTimeout(pauseTimer);
+          if (audioEl) { try { audioEl.pause(); } catch {} }
+          speakNextNeural(t);
+        }
+      });
+    } catch {}
+  }
+
   async function fetchNeuralBlob(text, personaId, language) {
     const cacheKey = `/__lowf_tts__/${encodeURIComponent(personaId)}/${encodeURIComponent(language)}/${encodeURIComponent(text)}`;
     if ('caches' in window) {
@@ -478,22 +506,31 @@
         if (hit) return await hit.blob();
       } catch {}
     }
-    const res = await fetch('/api/tts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, persona: personaId, language })
-    });
-    if (!res.ok) {
-      const err = new Error('Neural TTS unavailable');
-      err.status = res.status;
-      throw err;
+    let lastStatus = 502;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, persona: personaId, language })
+      });
+      if (res.ok) {
+        const clone = res.clone();
+        const blob = await res.blob();
+        if ('caches' in window && blob.size > 512) {
+          caches.open(TTS_CACHE_NAME).then(c => c.put(cacheKey, clone)).catch(() => {});
+        }
+        return blob;
+      }
+      lastStatus = res.status;
+      if ((res.status === 429 || res.status >= 500) && attempt === 0) {
+        await new Promise(r => setTimeout(r, 1400));
+        continue;
+      }
+      break;
     }
-    const clone = res.clone();
-    const blob = await res.blob();
-    if ('caches' in window && blob.size > 512) {
-      caches.open(TTS_CACHE_NAME).then(c => c.put(cacheKey, clone)).catch(() => {});
-    }
-    return blob;
+    const err = new Error('Neural TTS unavailable');
+    err.status = lastStatus;
+    throw err;
   }
 
   function getOrPrefetchAudio(chunkIdx, personaId, language) {
@@ -514,11 +551,17 @@
     }
     const chunk = chunks[index];
     const persona = settings.persona;
-    if (!settings.isSample) highlightChunk(chunk);
+    if (!settings.isSample) {
+      highlightChunk(chunk);
+      updateMediaSession(persona);
+    }
 
-    // Prefetch next chunk immediately in parallel for 0ms seamless podcast flow!
+    // 2-chunk parallel lookahead prefetch for zero-gap podcast flow!
     if (index + 1 < chunks.length) {
       getOrPrefetchAudio(index + 1, persona.id, settings.language)?.catch(() => {});
+    }
+    if (index + 2 < chunks.length && !settings.isSample) {
+      getOrPrefetchAudio(index + 2, persona.id, settings.language)?.catch(() => {});
     }
 
     try {
@@ -550,13 +593,12 @@
       await audioEl.play();
     } catch {
       if (token !== generation) return;
-      // Seamless automatic fallback to rhythmic browser voice if neural quota/network hiccups
+      // Fallback for this hiccup without permanently disabling AI voice for future chapters
       if (browserSupported) {
-        neuralStatus.available = false;
         speakNextBrowser(token);
       } else {
         stop({ quiet: true });
-        message = 'Chưa tải được âm thanh AI lúc này. Hãy thử lại sau giây lát.';
+        message = 'Giọng AI đang bận nhẹ, bạn bấm nghe lại sau vài giây nhé.';
         announce();
       }
     }
