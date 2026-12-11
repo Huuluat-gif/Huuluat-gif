@@ -2868,3 +2868,47 @@ body.is-scrolling .lm3d-svg{
 [data-theme=dark] .plan small{
   color:#d6dfd2!important;
 }
+
+
+/* ==========================================================================
+   30. Mobile Christmas Village Banner, Community & Plans polish
+   ========================================================================== */
+.xmas-default-banner{display:none}
+@media(max-width:767px){
+  .xmas-default-banner{
+    display:block;position:absolute;inset:0;z-index:0;pointer-events:none;border-radius:inherit;overflow:hidden;
+    background:#0d1522 url('/christmas-hero-banner.jpg') center 42%/cover no-repeat;
+  }
+  .xmas-default-banner::after{
+    content:'';position:absolute;inset:0;
+    background:linear-gradient(180deg,rgba(9,16,27,.72) 0%,rgba(10,18,30,.46) 40%,rgba(12,19,28,.22) 70%,rgba(10,15,22,.56) 100%);
+  }
+  [data-season=christmas] .hero:has(.xmas-default-banner){
+    border-color:rgba(212,177,106,.48)!important;
+    background:#0d1522!important;
+  }
+  [data-season=christmas] .hero:has(.xmas-default-banner) .hero-copy h2,
+  [data-season=christmas] .hero:has(.xmas-default-banner) .hero-copy h2 em{
+    color:#fffaf0!important;text-shadow:0 2px 14px rgba(5,10,18,.65);
+  }
+  [data-season=christmas] .hero:has(.xmas-default-banner) .hero-copy h2 em{
+    -webkit-text-fill-color:currentColor!important;background:none!important;color:#f6d98c!important;
+  }
+  [data-season=christmas] .hero:has(.xmas-default-banner) .hero-copy p{
+    color:rgba(250,244,234,.92)!important;text-shadow:0 1px 10px rgba(6,10,18,.65);
+  }
+  [data-season=christmas] .hero:has(.xmas-default-banner) .uiverse-cta{
+    border-color:rgba(236,204,132,.55)!important;
+  }
+}
+/* Community: avoid showing the leaderboard twice on Desktop */
+@media(min-width:1051px){
+  html[data-view=community] #rightPanel .rank-widget{display:none}
+}
+/* Plans: center a single available plan card */
+.plans-grid:has(>:only-child){
+  grid-template-columns:minmax(0,440px)!important;
+  justify-content:center;
+}
+
+@media(max-width:767px){.hero:has(.xmas-default-banner){position:relative;overflow:hidden}}
