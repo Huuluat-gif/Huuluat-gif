@@ -2849,4 +2849,22 @@ body.is-scrolling .lm3d-svg{
   .has-bg-wallpaper .mobile-season-stage-wrap .season-stage-widget{
     background:color-mix(in srgb,var(--surface) 92%,transparent)!important;
   }
+  /* Prevent fixed bottom tab bar from overlapping the Mobile Menu modal bottom items */
+  dialog.modal[open]{
+    z-index:260!important;
+    max-height:calc(100dvh - 104px)!important;
+    margin-bottom:84px!important;
+  }
+  dialog.modal[open] #modalContent{
+    padding-bottom:calc(18px + env(safe-area-inset-bottom))!important;
+  }
+  .mobile-nav-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+  .mobile-nav-card{padding:10px!important;gap:8px!important}
+  .mobile-nav-card small{display:none!important}
+}
+/* Crisp Dark Mode readability on Membership Plan cards */
+[data-theme=dark] .plan p,
+[data-theme=dark] .plan li,
+[data-theme=dark] .plan small{
+  color:#d6dfd2!important;
 }

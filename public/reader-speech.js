@@ -1315,7 +1315,11 @@
     panel.stop.addEventListener('click', onStop);
 
     panel.controls = {
-      refresh() { renderVoices(panel); announce(); },
+      refresh() {
+        if (!neuralStatus.checked && document.getElementById('reader')?.open) void probeNeuralTTS();
+        renderVoices(panel);
+        announce();
+      },
       destroy() {
         panels.delete(panel);
         instances.delete(container);
@@ -1334,7 +1338,6 @@
     panels.add(panel);
     instances.set(container, panel);
     updateVoices();
-    void probeNeuralTTS();
     renderVoices(panel);
     announce();
     return panel.controls;
@@ -1344,7 +1347,6 @@
     synth.addEventListener?.('voiceschanged', updateVoices);
     updateVoices();
   }
-  void probeNeuralTTS();
 
   window.addEventListener('lowf:readerchange', async () => {
     if (!autoTurning || !activePanel) return;

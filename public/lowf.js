@@ -34,10 +34,10 @@ const ambientModes={
  saigon_morning:{title:'Nắng Sớm Sài Gòn',subtitle:'Acoustic tươi sáng · ngày mới',icon:'music-2',tag:'Chill VN'}
 };
 const TREND_PLAYLISTS=[
- {id:'yt-lofi-girl',title:'Lofi Girl — Beats to Relax / Study to',artist:'Lofi Girl · Live 24/7 Trend',mood:'Lo-fi Trend',youtubeId:'jfKfPfyJRdk',color:'#6c4d84'},
+ {id:'yt-lofi-girl',title:'Lofi Girl — 1 A.M Study Session (Chill Beats)',artist:'Lofi Girl · Study Trend',mood:'Lo-fi Trend',youtubeId:'lTRiuFIWV54',color:'#6c4d84'},
  {id:'yt-chill-cafe',title:'Cozy Coffee Shop Jazz & Rain Ambience',artist:'Cafe Music BGM · Study Chill',mood:'Cafe Jazz',youtubeId:'Dx5qFachd3A',color:'#8a5436'},
  {id:'yt-ghibli-piano',title:'Studio Ghibli Piano Collection (Relaxing)',artist:'Ghibli Acoustic Piano',mood:'Piano Trend',youtubeId:'HGl75kurxok',color:'#2c6546'},
- {id:'yt-vpop-acoustic',title:'Nhạc Việt Acoustic Chill Đọc Sách & Làm Việc',artist:'Acoustic Chill Vietnam',mood:'V-Pop Chill',youtubeId:'4xDzrJKXOOY',color:'#b84568'},
+ {id:'yt-vpop-acoustic',title:'Chillhop & Acoustic Beats Đọc Sách Êm Dịu',artist:'Chillhop Music · Study Chill',mood:'Acoustic Chill',youtubeId:'5yx6BWlEVcY',color:'#b84568'},
  {id:'yt-synthwave',title:'Synthwave Radio — Beats to Chill / Focus',artist:'Lofi Girl Synthwave',mood:'Đêm khuya',youtubeId:'4xDzrJKXOOY',color:'#2b4c7c'},
  {id:'yt-classical-study',title:'Classical Piano & Strings for Deep Reading',artist:'HalidonMusic · Cổ điển',mood:'Giao hưởng',youtubeId:'mIYzp5rcTvU',color:'#92692c'},
  {id:'yt-rain-forest',title:'Tiếng Mưa Rừng & Piano Ngủ Ngon, Đọc Sách',artist:'Nature Relax Studio',mood:'Thiên nhiên',youtubeId:'q76bMs-NwRk',color:'#166b85'},
@@ -993,7 +993,7 @@ function renderOwnerEnvironment(){
  const slot=$('#ownerEnvironment');if(!slot)return;
  const owner=isOwner(),env=state.environment,draft=owner&&state.designPreview===true;
  slot.hidden=!(owner&&(draft||env));if(slot.hidden){slot.replaceChildren();return;}
- const envLink=value=>{try{const url=new URL(value);return url.protocol==='https:'&&['lowf-library.vercel.app','lowf-library-preview.vercel.app'].includes(url.hostname)&&!url.username&&!url.password?url.origin:'';}catch{return'';}};
+ const envLink=value=>{try{const url=new URL(value);return url.protocol==='https:'&&['www.lowflibray.com','lowflibray.com','lowf-library.vercel.app','lowf-library-preview.vercel.app'].includes(url.hostname)&&!url.username&&!url.password?url.origin:'';}catch{return'';}};
  const preview=env?.name==='preview',target=envLink(preview?env?.productionUrl:env?.previewUrl);
  slot.innerHTML=`<div><strong>${draft?'Xem bản nháp giao diện — chưa xuất bản':preview?'Môi trường Preview':'Trang đã xuất bản'}</strong><span>${draft?'Chỉ tài khoản chủ website đang xem giao diện này.':preview?'Kiểm tra các thay đổi trong bản thử nghiệm.':'Chỉnh sửa trong Studio và kiểm tra trước khi xuất bản.'}</span></div><div class="owner-environment-actions">${draft?'<a href="/">Thoát xem nháp</a><a href="/admin?tab=design">Chỉnh giao diện ↗</a>':`${target?`<a href="${esc(target)}" target="_blank" rel="noopener noreferrer">${preview?'Mở trang đã xuất bản':'Mở môi trường Preview'} ↗</a>`:''}<a href="/admin">Mở Studio ↗</a>`}</div>`;
 }
@@ -1575,8 +1575,8 @@ function authMessage(error){
  if(/INVALID_EMAIL/.test(hay))return'Địa chỉ email chưa đúng định dạng. Vui lòng kiểm tra lại.';
  if(/PROVIDER_NOT_FOUND|SOCIAL.*NOT|OAUTH.*DISABLED|GOOGLE.*NOT/.test(hay))return'Đăng nhập Google chưa được kích hoạt trong Neon Auth Console. Hãy dùng tab "Mã Email" (không cần mật khẩu) ngay bên dưới để vào tức thì.';
  if(/CALLBACK|TRUSTED|ORIGIN_REJECTED|INVALID_ORIGIN|CSRF/.test(hay)){
-  const isPrev=/-git-.*\.vercel\.app$/i.test(location.hostname);
-  return isPrev?'Google chỉ cho phép đăng nhập trên tên miền chính (lowf-library.vercel.app). Trên bản xem trước Preview này, hãy bấm tab "Mã Email" hoặc nhập Email & Mật khẩu bên dưới để vào quản trị ngay!':'Phiên truy cập chưa khớp tên miền. Hãy tải lại trang và thử đăng nhập lại.';
+  const isPrev=/(?:-git-.*\.vercel\.app|workers\.dev)$/i.test(location.hostname);
+  return isPrev?'Google chỉ cho phép đăng nhập trên tên miền chính (www.lowflibray.com). Trên bản xem trước Preview này, hãy bấm tab "Mã Email" hoặc nhập Email & Mật khẩu bên dưới để vào quản trị ngay!':'Phiên truy cập chưa khớp tên miền. Hãy tải lại trang và thử đăng nhập lại.';
  }
  if(error?.status===429||/TOO_MANY|RATE_LIMIT/.test(hay))return'Bạn đã thử nhiều lần. Vui lòng đợi khoảng 1 phút rồi thử lại.';
  if(error?.status===503||/AUTH_REQUEST_FAILED/.test(hay))return'Hệ thống đăng nhập tạm bận. Vui lòng đợi vài giây rồi thử lại.';
