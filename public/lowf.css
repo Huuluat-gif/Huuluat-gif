@@ -2800,3 +2800,53 @@ body.is-scrolled .sticky-brand-mark.is-lowf-book{
   .topbar .sticky-brand{padding:4px 8px 4px 5px!important;gap:4px!important}
   .topbar .search{min-width:96px!important;padding:7px 9px!important;gap:6px!important}
 }
+
+/* ==========================================================================
+   29. Instant Paint, Desktop-Mobile Banner/Wallpaper Sync & GPU Lag Elimination
+   ========================================================================== */
+/* Remove GPU-killer filter:drop-shadow around continuously animating 3D books */
+.hero.has-hero-image .hero-art,
+.hero.has-hero-image .hero-landmark-3d{
+  filter:none!important;
+}
+/* Stop continuous background-position repaint on metallic text while keeping luxury gold gradient */
+[data-season=christmas] .hero h2 em{
+  animation:none!important;
+}
+/* Don't animate hidden 3D orbs behind a custom wallpaper */
+.has-bg-wallpaper .bg-3d-stage{
+  display:none!important;
+}
+/* Keep at most 8 soft snowflakes on Desktop and pause CSS animations during active scroll for 60 FPS */
+.petals-layer span:nth-child(n+9){display:none!important}
+body.is-scrolling .petals-layer span,
+body.is-scrolling .hero-book-3d,
+body.is-scrolling .bg-3d-stage span,
+body.is-scrolling .lm3d-svg{
+  animation-play-state:paused!important;
+}
+/* Instant wallpaper appearance (no slow fade-in lag on open) + luminous veil on both Desktop & Mobile */
+.bg-wallpaper{transition:none!important}
+:root:not([data-theme=dark]).has-bg-wallpaper .bg-wallpaper::after{
+  background:linear-gradient(180deg,rgba(244,239,230,.46) 0%,rgba(244,239,230,.34) 48%,rgba(244,239,230,.50) 100%)!important;
+}
+[data-theme=dark].has-bg-wallpaper .bg-wallpaper::after{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(14,18,15,.48) 0%,rgba(14,18,15,.36) 50%,rgba(14,18,15,.54) 100%)!important;
+}
+/* Ensure uploaded Hero Banner image shines clearly on Mobile just like Desktop */
+@media(max-width:767px){
+  .hero.has-hero-image{background:transparent!important}
+  .hero.has-hero-image .hero-bg-media{display:block!important;opacity:1!important}
+  :root:not([data-theme=dark]) .hero.has-hero-image .hero-bg-media::after{
+    background:linear-gradient(180deg,rgba(251,248,241,.84) 0%,rgba(244,236,222,.56) 46%,rgba(244,236,222,.20) 100%)!important;
+  }
+  [data-theme=dark] .hero.has-hero-image .hero-bg-media::after{
+    background:linear-gradient(180deg,rgba(14,20,16,.80) 0%,rgba(14,20,16,.50) 48%,rgba(14,20,16,.24) 100%)!important;
+  }
+  .has-bg-wallpaper .bg-backdrop{display:block!important}
+  .has-bg-wallpaper .mobile-season-stage-wrap+.stats,
+  .has-bg-wallpaper .mobile-season-stage-wrap .season-stage-widget{
+    background:color-mix(in srgb,var(--surface) 92%,transparent)!important;
+  }
+}

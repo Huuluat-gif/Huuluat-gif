@@ -6,7 +6,7 @@ import { publicItem } from '@/lib/content';
 import { defaultDesign } from '@/lib/validation';
 import { getCommerceStatus, getPurchasedBookIds } from '@/lib/commerce';
 import { getCanonicalOrigin, getStagingOrigin, isIsolatedPreviewEnv } from '@/lib/env';
-import { getOrLoadPublicCatalog, type CachedCatalogRow } from '@/lib/bootstrap-cache';
+import { getOrLoadPublicCatalog, BOOT_EDGE_CACHE_PATH, type CachedCatalogRow } from '@/lib/bootstrap-cache';
 
 export const dynamic = 'force-dynamic';
 
@@ -85,9 +85,27 @@ async function loadPublicCatalog() {
 
 export const GET = route(async (request) => {
   const sql = getSQL();
-  const draftRequested = new URL(request.url).searchParams.get('designPreview') === '1';
+  const reqUrl = new URL(request.url);
+  const draftRequested = reqUrl.searchParams.get('designPreview') === '1';
   const cookieHeader = request.headers.get('cookie') || '';
   const hasSessionCookie = /(?:neon-auth|better-auth|session_token|lowf)/i.test(cookieHeader);
+
+  // Fast Cloudflare Edge Cache for public unauthenticated bootstrap requests (~25ms global TTFB!)
+  const edgeCache = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
+  const edgeCacheReq =
+    !hasSessionCookie && !draftRequested && edgeCache
+      ? new Request(`${reqUrl.origin}${BOOT_EDGE_CACHE_PATH}`, { method: 'GET' })
+      : null;
+  if (edgeCache && edgeCacheReq) {
+    try {
+      const hit = await edgeCache.match(edgeCacheReq);
+      if (hit) {
+        const headers = new Headers(hit.headers);
+        headers.set('X-Lowf-Boot-Cache', 'EDGE-HIT');
+        return new Response(hit.body, { status: 200, headers });
+      }
+    } catch {}
+  }
 
   const user = hasSessionCookie || draftRequested ? await getUser() : null;
   if (draftRequested && !user?.isAdmin) {
@@ -156,8 +174,15 @@ export const GET = route(async (request) => {
     'Cache-Control': isPublicResp
       ? 'public, max-age=30, s-maxage=120, stale-while-revalidate=600'
       : 'private, no-store, max-age=0',
+    'X-Lowf-Boot-Cache': 'ORIGIN',
   };
   if (!isPublicResp) headers.Vary = 'Cookie';
 
-  return new Response(JSON.stringify(payload), { status: 200, headers });
+  const resp = new Response(JSON.stringify(payload), { status: 200, headers });
+  if (isPublicResp && edgeCache && edgeCacheReq) {
+    try {
+      await edgeCache.put(edgeCacheReq, resp.clone());
+    } catch {}
+  }
+  return resp;
 });
