@@ -2912,3 +2912,47 @@ body.is-scrolling .lm3d-svg{
 }
 
 @media(max-width:767px){.hero:has(.xmas-default-banner){position:relative;overflow:hidden}}
+
+
+/* ==========================================================================
+   31. Mobile reader: slim header, grouped tools sheet, immersive reading
+   ========================================================================== */
+.reader-sheet-btn,.reader-sheet,.reader-sheet-backdrop{display:none}
+@media(max-width:760px){
+  .reader>.reader-toolbar,.reader>#pdfSmartBar,.reader>.reader-tool-ribbon{display:none!important}
+  .reader-header>.reader-music-toggle,.reader-header>.reader-zen-btn,.reader-header>.reader-eye-btn,.reader-header>.reader-sky-toggle{display:none!important}
+  .reader-header{padding:8px 10px!important;gap:8px!important;min-height:46px}
+  .reader-header>div:first-of-type small{display:none}
+  .reader-sheet-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:10px;font-size:11px;font-weight:700;background:var(--green);color:#fff;border:0;flex-shrink:0}
+  .reader-sheet-btn svg{width:15px!important;height:15px!important}
+  .reader-sheet-backdrop{display:block;position:fixed;inset:0;z-index:99;background:rgba(12,18,14,.4)}
+  .reader-sheet-backdrop[hidden],.reader-sheet[hidden]{display:none!important}
+  .reader-sheet{display:block;position:fixed;left:0;right:0;bottom:0;z-index:100;max-height:72dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+    background:var(--surface);color:var(--ink);border-radius:20px 20px 0 0;box-shadow:0 -16px 44px rgba(0,0,0,.34);
+    padding:8px 14px calc(14px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .22s cubic-bezier(.22,1,.36,1)}
+  .reader-sheet.open{transform:none}
+  .rs-grab{width:38px;height:4px;border-radius:9px;background:var(--line);margin:0 auto 10px}
+  .rs-tabs{display:flex;gap:6px;margin-bottom:12px}
+  .rs-tabs button{flex:1;padding:8px 4px;border-radius:10px;font-size:11px;font-weight:700;background:var(--soft);color:var(--muted)}
+  .rs-tabs button.on{background:var(--green);color:#fff}
+  .rs-tabs button[hidden]{display:none}
+  .rs-pane[hidden]{display:none}
+  .rs-pane .reader-toolbar{display:flex!important;flex-direction:column;align-items:stretch;gap:12px;padding:0!important;max-width:none!important;width:100%}
+  .rs-pane .reader-toolbar-left,.rs-pane .reader-toolbar-right{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}
+  .rs-pane .reader-toc-wrap,.rs-pane .reader-toc-btn,.rs-pane .reader-style-btn{width:100%;max-width:none;justify-content:center}
+  .rs-pane .reader-layout-pills{display:flex;gap:6px;width:100%}
+  .rs-pane .reader-layout-pills button{flex:1}
+  .rs-pane .paper-tones{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:100%}
+  .rs-pane #pdfSmartBar,.rs-pane .pdf-smart-bar{display:flex!important;flex-wrap:wrap;justify-content:flex-start;gap:7px;padding:0;background:none;border:0}
+  .rs-pane .reader-tool-ribbon,.rs-pane .reader-tool-ribbon[hidden]{display:grid!important;grid-template-columns:repeat(3,1fr);gap:8px;padding:0;margin:0;background:none;border:0;overflow:visible}
+  .rs-pane .reader-tool-ribbon button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:58px;padding:8px 4px;border-radius:12px;font-size:11px;font-weight:600;white-space:normal;text-align:center}
+  .rs-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+  .rs-actions .reader-music-toggle,.rs-actions .reader-zen-btn{display:inline-flex!important;flex:1;justify-content:center;height:38px}
+  .rs-actions .reader-music-toggle span:last-child,.rs-actions .reader-zen-btn span{display:inline!important}
+  .rs-actions .reader-sky-toggle{display:inline-flex!important;flex-shrink:0}
+  /* Larger, calmer reading area */
+  .reader-scroll{padding:10px 10px 18px!important}
+  .reader-scroll article.book-sheet{padding:18px 16px!important}
+  .reader.reader-zen-mode .reader-scroll{padding:calc(14px + env(safe-area-inset-top)) 14px calc(26px + env(safe-area-inset-bottom))!important}
+  .reader.reader-zen-mode article.book-sheet{padding:10px 8px!important}
+}
