@@ -58,11 +58,11 @@ export function plainProviderText(value: unknown, maximum = 4000): string {
 }
 
 async function jsonFromFixedProvider(url: URL, fetcher: typeof fetch): Promise<{ response: Response; body: unknown }> {
-  const response = await fetcher(url, {
+  // Note: Cloudflare Workers (workerd) rejects `cache: 'no-store'` on outbound fetch(), so omit `cache`.
+  const response = await fetcher(url.toString(), {
     signal: AbortSignal.timeout(8000),
-    cache: 'no-store',
     redirect: 'follow',
-    headers: { Accept: 'application/json', 'User-Agent': 'LowfLibrary/2.0' },
+    headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0' },
   });
   if (Number(response.headers.get('content-length') || 0) > 256 * 1024) throw new Error('Provider response too large');
   const reader = response.body?.getReader();

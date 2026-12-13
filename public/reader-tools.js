@@ -245,7 +245,19 @@
     if(source!=='auto'&&source===target){target=source==='vi'?'en':'vi';$('#translateTarget').value=target;}
     const epoch=++lookupEpoch;translation=null;$('#translationResult').hidden=true;status('#translationStatus','Đang dịch và tra phát âm…');$('[data-reader-tool=lookup]',panel).disabled=true;
     try{
-      const result=await bridge.api('/api/reader/translate?'+new URLSearchParams({text,source,target}));if(epoch!==lookupEpoch)return;translation={...result,bookId:context.bookId};
+      let result;
+      try{
+        result=await bridge.api('/api/reader/translate?'+new URLSearchParams({text,source,target}));
+      }catch(_apiErr){
+        // Direct CORS-enabled Google GTX fallback so translation stays 100% available even if server route hiccups
+        const gRes=await fetch('https://translate.googleapis.com/translate_a/single?'+new URLSearchParams({client:'gtx',sl:source,tl:target,dt:'t',q:text}));
+        if(!gRes.ok)throw _apiErr;
+        const gData=await gRes.json();
+        const translated=Array.isArray(gData?.[0])?gData[0].map(p=>Array.isArray(p)?p[0]:'').join('').trim():'';
+        if(!translated)throw _apiErr;
+        result={text,translation:translated,ipa:'',sourceLang:typeof gData?.[2]==='string'?gData[2]:source,targetLang:target,warnings:[]};
+      }
+      if(epoch!==lookupEpoch)return;translation={...result,bookId:context.bookId};
       $('#translationResult').hidden=false;$('#translationResult').innerHTML=`<strong>${esc(result.text)}</strong>${result.ipa?`<div class="reader-ipa">${esc(result.ipa)}</div>`:''}<p>${esc(result.translation)}</p><div class="reader-tool-actions">${toolButton('pronounce','Nghe phát âm')}${result.text.length<=200?toolButton('word-save','Lưu từ vựng','class="reader-primary"'):''}</div>${result.text.length>200?'<small>Chọn từ hoặc cụm từ tối đa 200 ký tự để lưu vào sổ.</small>':''}`;
       status('#translationStatus',(result.warnings||[]).join(' '));
     }catch(error){if(epoch===lookupEpoch)status('#translationStatus',error.message,true);}
