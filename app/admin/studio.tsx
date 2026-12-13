@@ -4169,13 +4169,16 @@ type AuthOverviewPayload = {
     methods: string[];
   };
   stats: { totalProfiles: number };
-  recentUsers: Array<{ id: string; name: string; avatarUrl: string; updatedAt: string }>;
+  recentUsers: Array<{ id: string; name: string; avatarUrl: string; updatedAt: string; isOwner?: boolean }>;
 };
 
 function AuthOverviewPanel() {
   const [data, setData] = useState<AuthOverviewPayload | null>(null);
   const [err, setErr] = useState("");
+  const [statusMsg, setStatusMsg] = useState("");
   const [loading, setLoading] = useState(true);
+  const [userQuery, setUserQuery] = useState("");
+  const [deletingId, setDeletingId] = useState("");
 
   useEffect(() => {
     let alive = true;
@@ -4186,17 +4189,62 @@ function AuthOverviewPanel() {
     return () => { alive = false; };
   }, []);
 
+  async function handleDeleteUser(u: { id: string; name: string; isOwner?: boolean }) {
+    if (u.isOwner) return;
+    const ok = window.confirm(
+      `Xóa vĩnh viễn người dùng "${u.name}"?\n\nToàn bộ hồ sơ, tiến độ đọc, ghi chú, từ vựng và tin nhắn cộng đồng của tài khoản này sẽ bị xóa khỏi hệ thống.`
+    );
+    if (!ok) return;
+    setDeletingId(u.id);
+    setErr("");
+    setStatusMsg("");
+    try {
+      const res = await fetch("/api/admin/auth", {
+        method: "DELETE",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: u.id }),
+      });
+      const payload = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(payload.error || "Chưa xóa được người dùng.");
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              stats: { totalProfiles: Math.max(0, prev.stats.totalProfiles - 1) },
+              recentUsers: prev.recentUsers.filter((x) => x.id !== u.id),
+            }
+          : prev
+      );
+      setStatusMsg(`✅ Đã xóa người dùng "${u.name}" khỏi hệ thống.`);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Chưa xóa được người dùng.");
+    } finally {
+      setDeletingId("");
+    }
+  }
+
+  const filteredUsers = (data?.recentUsers || []).filter((u) => {
+    const q = userQuery.trim().toLowerCase();
+    return !q || u.name.toLowerCase().includes(q) || u.id.toLowerCase().includes(q);
+  });
+
   return (
     <section className={styles.panel}>
       <div className={styles.panelTitle}>
         <div>
-          <h2>Trạng thái kết nối &amp; Tài khoản độc giả thực tế</h2>
+          <h2>Trạng thái kết nối &amp; Quản lý người dùng</h2>
           <p>Dữ liệu trực tiếp từ Neon Auth và cơ sở dữ liệu tài khoản Lowf.</p>
         </div>
         <ShieldCheck size={20} />
       </div>
       {loading && <p className={styles.muted}>Đang kiểm tra trạng thái hệ thống đăng nhập…</p>}
       {err && <p className={styles.error}>{err}</p>}
+      {statusMsg && (
+        <p style={{ margin: "0 0 12px", padding: "8px 12px", borderRadius: 10, background: "rgba(34,120,76,.1)", fontSize: 13 }}>
+          {statusMsg}
+        </p>
+      )}
       {data && (
         <>
           <div className={styles.authMethodsGrid}>
@@ -4219,11 +4267,28 @@ function AuthOverviewPanel() {
           </div>
           {data.recentUsers.length > 0 && (
             <div style={{ marginTop: 18 }}>
-              <strong style={{ display: "block", fontSize: 13, marginBottom: 10 }}>
-                Độc giả hoạt động gần đây ({data.recentUsers.length})
-              </strong>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 8 }}>
-                {data.recentUsers.map((u) => (
+              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 10 }}>
+                <strong style={{ fontSize: 13 }}>
+                  Danh sách độc giả ({filteredUsers.length}/{data.recentUsers.length})
+                </strong>
+                <input
+                  type="search"
+                  value={userQuery}
+                  onChange={(e) => setUserQuery(e.target.value)}
+                  placeholder="Tìm người dùng theo tên…"
+                  style={{
+                    padding: "6px 10px",
+                    borderRadius: 8,
+                    border: "1px solid var(--studio-line, #d9e0d3)",
+                    fontSize: 12,
+                    minWidth: 200,
+                    background: "var(--studio-bg, #fff)",
+                    color: "inherit",
+                  }}
+                />
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 8 }}>
+                {filteredUsers.map((u) => (
                   <div
                     key={u.id}
                     style={{
@@ -4237,18 +4302,41 @@ function AuthOverviewPanel() {
                     }}
                   >
                     {u.avatarUrl ? (
-                      <img src={u.avatarUrl} alt={u.name} style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "cover" }} />
+                      <img src={u.avatarUrl} alt={u.name} style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
                     ) : (
-                      <span style={{ width: 28, height: 28, borderRadius: "50%", display: "grid", placeItems: "center", background: "#eaf1e2", color: "#376d4c", fontWeight: 700, fontSize: 11 }}>
+                      <span style={{ width: 28, height: 28, borderRadius: "50%", display: "grid", placeItems: "center", background: "#eaf1e2", color: "#376d4c", fontWeight: 700, fontSize: 11, flexShrink: 0 }}>
                         {u.name.slice(0, 1).toUpperCase()}
                       </span>
                     )}
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{u.name}</div>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                        {u.name}
+                      </div>
                       <div style={{ fontSize: 10, opacity: 0.65 }}>
-                        {u.updatedAt ? new Date(u.updatedAt).toLocaleDateString("vi-VN") : "Hoạt động"}
+                        {u.isOwner ? "👑 Chủ website" : u.updatedAt ? new Date(u.updatedAt).toLocaleDateString("vi-VN") : "Hoạt động"}
                       </div>
                     </div>
+                    {!u.isOwner && (
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteUser(u)}
+                        disabled={deletingId === u.id}
+                        title={`Xóa người dùng ${u.name}`}
+                        style={{
+                          padding: "5px 9px",
+                          borderRadius: 8,
+                          border: "1px solid rgba(192,57,43,.28)",
+                          background: "rgba(192,57,43,.08)",
+                          color: "#c0392b",
+                          fontSize: 11,
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          flexShrink: 0,
+                        }}
+                      >
+                        {deletingId === u.id ? "Đang xóa…" : "Xóa"}
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
