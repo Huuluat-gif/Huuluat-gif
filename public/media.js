@@ -680,7 +680,7 @@
       text = paragraphs.join('\n\n').trim();
       if (textLayer) {
         textLayer.replaceChildren();
-        if (text.length >= 28 && !isSpread) {
+        if (text.length >= 28) {
           const detached = document.createElement('div');
           const cssViewport = pdfPage.getViewport({ scale: targetW / baseViewport.width });
           detached.style.setProperty('--scale-factor', String(cssViewport.scale));
@@ -716,6 +716,9 @@
     canvas.style.setProperty('width', finalW + 'px', 'important');
     canvas.style.setProperty('height', finalH + 'px', 'important');
     canvas.style.setProperty('max-width', 'none', 'important');
+    if (textLayer && Number(textLayer.dataset.renderWidth)) {
+      textLayer.style.transform = `scale(${finalW / Number(textLayer.dataset.renderWidth)})`;
+    }
     return { text, paragraphs, isScan, trimmed, cssWidth: finalW, cssHeight: finalH };
   }
   async function loadPdfCache(id, repairLevel = 0) {
