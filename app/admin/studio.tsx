@@ -5051,6 +5051,88 @@ function PublicDomainImportPanel({ onSynced }: { onSynced: (items: RecordItem[])
     }
   }
 
+  async function startCoverUpgrade() {
+    if (status === "running") return;
+    stopRef.current = false;
+    setStatus("running");
+    setErrors([]);
+    setProgress("Đang tải danh sách ảnh bìa sách thật cần nâng cấp…");
+    try {
+      const base = sourceUrl.replace(/\/+$/, "");
+      const listRes = await fetch(`${base}/api/se/covers-list`, { cache: "no-store" });
+      if (!listRes.ok) throw new Error(`Chưa kết nối được ${base}/api/se/covers-list (HTTP ${listRes.status})`);
+      const listJson = (await listRes.json()) as { items: Array<{ id: string; source?: string }> };
+      const queue = Array.isArray(listJson.items) ? listJson.items : [];
+      if (!queue.length) {
+        setStatus("done");
+        setProgress("Chưa có ảnh bìa sách thật mới trong hàng chờ.");
+        return;
+      }
+      let cursor = 0;
+      let doneCount = 0;
+      let failCount = 0;
+      let totalBytes = 0;
+      const failedList: string[] = [];
+      setStats({ done: 0, total: queue.length, skipped: 0, failed: 0, r2Mb: 0 });
+      const workers = Array.from({ length: 6 }, async () => {
+        while (!stopRef.current) {
+          const idx = cursor++;
+          if (idx >= queue.length) break;
+          const it = queue[idx];
+          try {
+            const imgRes = await fetch(`${base}/api/se/real-cover/${encodeURIComponent(it.id)}`, { cache: "no-store" });
+            if (!imgRes.ok) throw new Error(`HTTP ${imgRes.status}`);
+            const covBlob = await imgRes.blob();
+            const fd = new FormData();
+            fd.append("mode", "cover-only");
+            fd.append("bookId", it.id);
+            fd.append("coverSource", it.source || "Open Library Real Book Cover");
+            fd.append("cover", new File([covBlob], `${it.id}.jpg`, { type: "image/jpeg" }));
+            if ((idx + 1) % 100 === 0 || idx === queue.length - 1) fd.append("invalidate", "1");
+            const upRes = await fetch("/api/admin/content/books/import-r2", {
+              method: "POST",
+              credentials: "same-origin",
+              body: fd,
+            });
+            const upData = (await upRes.json().catch(() => ({}))) as { coverBytes?: number; error?: string };
+            if (!upRes.ok) throw new Error(upData.error || `HTTP ${upRes.status}`);
+            doneCount += 1;
+            totalBytes += upData.coverBytes || covBlob.size;
+          } catch (e) {
+            failCount += 1;
+            failedList.push(`${it.id}: ${e instanceof Error ? e.message : "lỗi"}`);
+          }
+          setStats({
+            done: doneCount,
+            total: queue.length,
+            skipped: 0,
+            failed: failCount,
+            r2Mb: Math.round((totalBytes / 1048576) * 10) / 10,
+          });
+          setProgress(
+            `Đang cập nhật bìa sách thật: ${doneCount + failCount}/${queue.length} · Thành công: ${doneCount} · Lỗi: ${failCount} · R2: ${(totalBytes / 1048576).toFixed(1)} MB`
+          );
+        }
+      });
+      await Promise.all(workers);
+      await request("/api/admin/content/books/import-r2", {
+        method: "POST",
+        body: JSON.stringify({ action: "invalidate" }),
+      }).catch(() => {});
+      setErrors(failedList);
+      setStatus(stopRef.current ? "paused" : "done");
+      setProgress(
+        stopRef.current
+          ? `Đã tạm dừng cập nhật bìa tại ${doneCount}/${queue.length}.`
+          : `✨ Hoàn tất thay ${doneCount}/${queue.length} bìa sách thật lên Cloudflare R2 (${(totalBytes / 1048576).toFixed(1)} MB${failCount ? ` · ${failCount} lỗi` : ""}).`
+      );
+    } catch (e) {
+      setStatus("idle");
+      setProgress("");
+      setErrors([e instanceof Error ? e.message : "Lỗi cập nhật bìa sách thật."]);
+    }
+  }
+
   useEffect(() => {
     if (autoStartedRef.current || typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
@@ -5081,9 +5163,14 @@ function PublicDomainImportPanel({ onSynced }: { onSynced: (items: RecordItem[])
             aria-label="Địa chỉ máy chủ Public Domain cục bộ"
           />
           {status !== "running" ? (
-            <button id="pdImportStartBtn" type="button" className={styles.primary} onClick={() => void startImport()}>
-              <CloudUpload size={15} /> {status === "paused" ? "Tiếp tục nhập Public Domain" : "Nhập kho Public Domain R2"}
-            </button>
+            <>
+              <button id="pdImportStartBtn" type="button" className={styles.primary} onClick={() => void startImport()}>
+                <CloudUpload size={15} /> {status === "paused" ? "Tiếp tục nhập kho R2" : "Nhập kho sách R2"}
+              </button>
+              <button id="pdCoverUpgradeBtn" type="button" className={styles.secondary} onClick={() => void startCoverUpgrade()}>
+                <ImagePlus size={15} /> Cập nhật bìa sách thật
+              </button>
+            </>
           ) : (
             <button
               type="button"

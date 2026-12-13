@@ -43,11 +43,12 @@ export const POST = route(async (request: Request) => {
   const user = await requireAdmin();
   await rateLimit(`admin-import-r2:${user.id}`, 6000, 3600);
 
+  const reqOrigin = new URL(request.url).origin;
   const ct = (request.headers.get('content-type') || '').toLowerCase();
   if (ct.includes('application/json')) {
     const body = (await request.json().catch(() => ({}))) as { action?: string };
     if (body.action === 'invalidate') {
-      invalidateBootstrapCache();
+      await invalidateBootstrapCache(reqOrigin);
       return json({ ok: true });
     }
     throw new HttpError(400, 'Hành động không hợp lệ.');
@@ -58,6 +59,44 @@ export const POST = route(async (request: Request) => {
   }
 
   const form = await request.formData();
+  const mode = String(form.get('mode') || '');
+  if (mode === 'cover-only') {
+    const bookId = idSchema.parse(String(form.get('bookId') || '').trim());
+    const coverFile = form.get('cover');
+    if (!(coverFile instanceof File) || coverFile.size <= 0 || coverFile.size > MAX_COVER_BYTES) {
+      throw new HttpError(400, 'Thiếu hoặc vượt quá kích thước ảnh bìa (tối đa 4 MB).');
+    }
+    const imgType = (coverFile.type || 'image/jpeg').split(';')[0].trim().toLowerCase();
+    const ext = ALLOWED_IMAGE_TYPES[imgType] || 'jpg';
+    const finalType = ALLOWED_IMAGE_TYPES[imgType] ? imgType : 'image/jpeg';
+    const covBuf = Buffer.from(await coverFile.arrayBuffer());
+    const newAssetId = randomUUID();
+    const coverPathname = `r2/lowf/${user.id}/image/${newAssetId}.${ext}`;
+    await r2PutObject(coverPathname, covBuf, finalType, {
+      cacheControl: 'public, max-age=31536000, immutable',
+    });
+    const coverSource = String(form.get('coverSource') || 'Real Book Cover').slice(0, 155);
+    const sql = getSQL();
+    await sql`
+      INSERT INTO lowf_assets (id, owner_id, pathname, kind, content_type, byte_size, original_name)
+      VALUES (${newAssetId}::uuid, ${user.id}, ${coverPathname}, 'image', ${finalType}, ${covBuf.byteLength}, ${`${bookId}.${ext}`})
+      ON CONFLICT (pathname) DO UPDATE SET byte_size = EXCLUDED.byte_size
+    `;
+    const patch = JSON.stringify({ coverAssetId: newAssetId, coverSource });
+    const updated = await sql`
+      UPDATE lowf_content
+      SET data = (data - 'cover') || ${patch}::jsonb,
+          updated_at = now()
+      WHERE kind = 'books' AND id = ${bookId}
+      RETURNING id
+    `;
+    if (!updated.length) throw new HttpError(404, 'Không tìm thấy sách cần đổi bìa.');
+    if (form.get('invalidate') === '1') {
+      await invalidateBootstrapCache(reqOrigin);
+    }
+    return json({ ok: true, id: bookId, coverAssetId: newAssetId, coverBytes: covBuf.byteLength });
+  }
+
   const metaRaw = String(form.get('meta') || '');
   if (!metaRaw) throw new HttpError(400, 'Thiếu metadata sách.');
 
@@ -156,7 +195,7 @@ export const POST = route(async (request: Request) => {
   `;
 
   if (form.get('invalidate') === '1') {
-    invalidateBootstrapCache();
+    await invalidateBootstrapCache(reqOrigin);
   }
 
   return json({ saved: adminItem(item), chaptersBytes: chaptersBuf.byteLength, coverBytes }, 201);
