@@ -197,10 +197,10 @@ export const POST = route(async (request: Request) => {
         if (p.coverSource) patchObj.coverSource = p.coverSource;
         if (p.status) patchObj.status = p.status;
         return Object.keys(patchObj).length
-          ? { id: p.id, patch: patchObj, status: p.status || null }
+          ? { id: p.id, patch: patchObj, status: (p.status ?? null) as string | null }
           : null;
       })
-      .filter((x): x is { id: string; patch: Record<string, string>; status: string | null } => Boolean(x));
+      .filter((x): x is { id: string; patch: Record<string, string>; status: string | null } => x !== null);
 
     if (normalizedPatches.length) {
       // Single set-based SQL UPDATE (runs 100x faster than N sequential round-trips!)
