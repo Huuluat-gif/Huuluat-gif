@@ -1987,7 +1987,7 @@ function ensureReaderTools(){
   if(_readerToolsPromise)return _readerToolsPromise;
   const loadScript=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error('Chưa tải được công cụ đọc sách. Hãy kiểm tra mạng và thử lại.'));document.head.appendChild(s)});
   if(!document.querySelector('link[data-reader-css]')){const l=document.createElement('link');l.rel='stylesheet';l.href='/reader-tools.css?v=20261213d';l.dataset.readerCss='1';document.head.appendChild(l)}
-  _readerToolsPromise=loadScript('/reader-speech.js?v=20261211d').then(()=>loadScript('/reader-tools.js?v=20261213d')).catch(err=>{_readerToolsPromise=null;throw err});
+  _readerToolsPromise=loadScript('/reader-speech.js?v=20261211d').then(()=>loadScript('/reader-tools.js?v=20261213e')).catch(err=>{_readerToolsPromise=null;throw err});
   return _readerToolsPromise;
 }
 async function openVocabularyLazy(){await ensureReaderTools();window.LowfReaderTools?.openVocabulary()}

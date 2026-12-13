@@ -99,7 +99,8 @@
   function rootOffset(root,node,offset){const range=document.createRange();range.selectNodeContents(root);range.setEnd(node,offset);return range.toString().length;}
   function captureSelection(){
     if(!reader.open||!context.ready||penMode){setSelectionBarVisible(false);return;}
-    const selection=window.getSelection();if(!selection?.rangeCount||selection.isCollapsed){setSelectionBarVisible(false);return;}
+    const selection=window.getSelection();
+    if(!selection?.rangeCount||selection.isCollapsed){if(!activeMarkId)setSelectionBarVisible(false);return;}
     const range=selection.getRangeAt(0),root=textRoot();
     if(!root||!root.contains(range.startContainer)||!root.contains(range.endContainer)){setSelectionBarVisible(false);return;}
     const quote=range.toString();if(!quote.trim()||quote.length>3000){setSelectionBarVisible(false);return;}
