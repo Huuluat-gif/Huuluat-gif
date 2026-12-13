@@ -5,11 +5,39 @@ import { hasMembership } from '@/lib/membership';
 import { publicItem } from '@/lib/content';
 import { idSchema } from '@/lib/validation';
 import { hasPurchasedBook } from '@/lib/commerce';
-import { isR2Path, r2PublicUrl } from '@/lib/r2';
+import { isR2Path, r2GetObject, r2PublicUrl } from '@/lib/r2';
 import { storageSignedGetUrl } from '@/lib/storage';
 import { isDbLessPreview, proxyPreviewGet } from '@/lib/preview-proxy';
 
 export const dynamic = 'force-dynamic';
+
+const CHAPTERS_R2_KEY_RE = /^r2\/books\/chapters\/[a-zA-Z0-9._-]{1,120}\.json$/;
+
+interface BookChapter {
+  title: string;
+  paragraphs: string[];
+}
+
+async function loadChaptersFromR2(key: string): Promise<BookChapter[] | null> {
+  if (!CHAPTERS_R2_KEY_RE.test(key)) return null;
+  try {
+    const edgeUrl = r2PublicUrl(key);
+    let res: Response | null = null;
+    if (edgeUrl) {
+      const edgeRes = await fetch(edgeUrl);
+      if (edgeRes.ok) res = edgeRes;
+    }
+    if (!res) {
+      res = await r2GetObject(key);
+    }
+    if (!res) return null;
+    const parsed = (await res.json()) as unknown;
+    if (!Array.isArray(parsed)) return null;
+    return parsed as BookChapter[];
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Ultra-fast book detail endpoint:
@@ -48,6 +76,8 @@ export const GET = route(async (request, context: { params: Promise<{ id: string
           'cover', c.data->'cover',
           'coverAssetId', c.data->'coverAssetId',
           'pdfAssetId', c.data->'pdfAssetId',
+          'chaptersR2Key', c.data->'chaptersR2Key',
+          'chapterCount', c.data->'chapterCount',
           'access', c.data->'access',
           'language', c.data->'language',
           'sourceUrl', c.data->'sourceUrl',
@@ -99,18 +129,31 @@ export const GET = route(async (request, context: { params: Promise<{ id: string
     }
 
     const book = publicItem(row, entitled);
-    const chapterCount = Number(row.chapter_count || 0);
-    const chapterTitles = Array.isArray(row.chapter_titles)
+    let chapterCount = Number(row.chapter_count || 0);
+    let chapterTitles = Array.isArray(row.chapter_titles)
       ? (row.chapter_titles as string[])
       : [];
+    let singleChapter = row.single_chapter;
+
+    const chaptersR2Key = typeof data.chaptersR2Key === 'string' ? data.chaptersR2Key : '';
+    if (entitled && chapterCount === 0 && chaptersR2Key && CHAPTERS_R2_KEY_RE.test(chaptersR2Key)) {
+      const r2Chapters = await loadChaptersFromR2(chaptersR2Key);
+      if (r2Chapters && r2Chapters.length > 0) {
+        chapterCount = r2Chapters.length;
+        chapterTitles = r2Chapters.map((c, idx) => String(c?.title || `Chương ${idx + 1}`));
+        const idx = Math.min(requestedCh, r2Chapters.length - 1);
+        singleChapter = r2Chapters[idx];
+      }
+    }
+
     const safeChIndex = chapterCount > 0 ? Math.min(requestedCh, chapterCount - 1) : 0;
 
     book.slim = true;
     book.chapterCount = chapterCount;
     book.chapterTitles = chapterTitles;
     book.chapterIndex = safeChIndex;
-    if (entitled && row.single_chapter) {
-      book.chapter = row.single_chapter;
+    if (entitled && singleChapter) {
+      book.chapter = singleChapter;
     }
 
     let hasEphemeralSignedPdf = false;
@@ -173,6 +216,14 @@ export const GET = route(async (request, context: { params: Promise<{ id: string
   }
 
   const book = publicItem(row, entitled);
+  const fullChaptersR2Key = typeof data.chaptersR2Key === 'string' ? data.chaptersR2Key : '';
+  if (entitled && (!Array.isArray(book.chapters) || book.chapters.length === 0) && fullChaptersR2Key && CHAPTERS_R2_KEY_RE.test(fullChaptersR2Key)) {
+    const r2Chapters = await loadChaptersFromR2(fullChaptersR2Key);
+    if (r2Chapters && r2Chapters.length > 0) {
+      book.chapters = r2Chapters;
+      book.chapterCount = r2Chapters.length;
+    }
+  }
   let hasDirectR2Pdf = false;
   const pdfAssetId = typeof data.pdfAssetId === 'string' ? data.pdfAssetId : '';
   if (pdfAssetId && entitled) {

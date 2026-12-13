@@ -10,7 +10,7 @@ export function publicItem(row:Record<string,unknown>,entitled=false):ContentIte
  if(d.coverAssetId)output.cover=`/api/assets/${d.coverAssetId}`;
  if(d.assetId)output.url=`/api/assets/${d.assetId}`;
  if(d.pdfAssetId)output.pdfUrl=`/api/assets/${d.pdfAssetId}`;
- if(d.access==='member'&&!entitled){delete output.chapters;delete output.pdfUrl;delete output.url;delete output.youtubeId;delete output.youtubeUrl;output.locked=true;}
+ if(d.access==='member'&&!entitled){delete output.chapters;delete output.chaptersR2Key;delete output.chaptersUrl;delete output.pdfUrl;delete output.url;delete output.youtubeId;delete output.youtubeUrl;output.locked=true;}
  if(row.kind==='books')output.canRead=d.access!=='member'||entitled;
  return output as ContentItem;
 }
@@ -20,7 +20,7 @@ export async function validateAssets(kind:ContentKind,item:Record<string,unknown
  for(const [field,type] of wanted){const id=item[field];if(!id)continue;const rows=await sql`SELECT owner_id,kind FROM lowf_assets WHERE id=${String(id)}::uuid`;if(!rows[0]||(rows[0].owner_id!==ownerId&&rows[0].owner_id!=='system')||rows[0].kind!==type)throw new HttpError(400,`Tệp ${field} chưa hợp lệ hoặc chưa được tải lên.`);}
  if(item.status==='published'&&(kind==='tracks'||(kind==='videos'&&item.sourceKind!=='youtube'))&&!item.assetId)throw new HttpError(400,'Cần tải tệp âm thanh hoặc video trước khi xuất bản.');
  if(kind==='videos'&&item.sourceKind==='youtube'&&item.status==='published'&&!item.youtubeId)throw new HttpError(400,'Cần đường dẫn YouTube hợp lệ.');
- if(item.status==='published'&&kind==='books'&&item.format!=='Sách giấy'&&!item.pdfAssetId&&(!Array.isArray(item.chapters)||item.chapters.length===0))throw new HttpError(400,'Cần file PDF hoặc nội dung chương trước khi xuất bản ebook.');
+ if(item.status==='published'&&kind==='books'&&item.format!=='Sách giấy'&&!item.pdfAssetId&&!item.chaptersR2Key&&(!Array.isArray(item.chapters)||item.chapters.length===0))throw new HttpError(400,'Cần file PDF hoặc nội dung chương trước khi xuất bản ebook.');
  if(kind==='plans'&&item.enabled===true&&Number(item.price)>0&&!(await getCommerceStatus()).enabled)throw new HttpError(409,'Cần cấu hình VNPAY hoạt động thật trước khi mở gói trả phí.');
 }
 export function normalizeItem(kind:ContentKind,body:unknown):Record<string,unknown>{

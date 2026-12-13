@@ -26,6 +26,7 @@ export const GET=route(async(_request,ctx:Context)=>{
           'cover', c.data->'cover',
           'coverAssetId', c.data->'coverAssetId',
           'pdfAssetId', c.data->'pdfAssetId',
+          'chaptersR2Key', c.data->'chaptersR2Key',
           'access', c.data->'access',
           'language', c.data->'language',
           'sourceUrl', c.data->'sourceUrl',
@@ -45,7 +46,11 @@ export const GET=route(async(_request,ctx:Context)=>{
         c.status,
         c.created_at,
         c.updated_at,
-        CASE WHEN c.data ? 'chapters' THEN jsonb_array_length(c.data->'chapters') ELSE 0 END AS chapter_count,
+        CASE
+          WHEN (c.data->>'chapterCount') ~ '^[0-9]+$' THEN (c.data->>'chapterCount')::int
+          WHEN c.data ? 'chapters' THEN jsonb_array_length(c.data->'chapters')
+          ELSE 0
+        END AS chapter_count,
         COALESCE(a.byte_size, CASE WHEN (c.data->>'fileBytes') ~ '^[0-9]+$' THEN (c.data->>'fileBytes')::bigint ELSE 0 END, 0) AS pdf_bytes
       FROM lowf_content c
       LEFT JOIN lowf_assets a
@@ -53,7 +58,7 @@ export const GET=route(async(_request,ctx:Context)=>{
        AND a.id = (c.data->>'pdfAssetId')::uuid
       WHERE c.kind = 'books'
       ORDER BY c.updated_at DESC
-      LIMIT 2500
+      LIMIT 5000
     `
   : await sql`SELECT id,data,status,created_at,updated_at,0 AS chapter_count,0 AS pdf_bytes FROM lowf_content WHERE kind=${kind} ORDER BY updated_at DESC LIMIT 2500`;
  return json({items:rows.map(r=>({...r.data,id:r.id,status:r.status,chapterCount:Number(r.chapter_count||0),...(Number(r.pdf_bytes||0)>0?{pdfBytes:Number(r.pdf_bytes)}:{}),createdAt:r.created_at,updatedAt:r.updated_at}))});
