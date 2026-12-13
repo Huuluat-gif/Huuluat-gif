@@ -13,7 +13,7 @@ if(process.env.CI||process.env.CF_PAGES){
     const p=path.join(dir,f);
     if(fs.existsSync(p)){
       const raw=fs.readFileSync(p,'utf8');
-      const min=raw.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\s*([{}:;,>~])\s*/g,'$1').replace(/\s+/g,' ').replace(/;}/g,'}').trim();
+      const min=raw.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\s*\n+\s*/g,' ').replace(/\s{2,}/g,' ').trim();
       fs.writeFileSync(p,min);
       console.log(`Minified ${f}: ${(raw.length/1024).toFixed(1)}KB -> ${(min.length/1024).toFixed(1)}KB`);
     }
