@@ -636,8 +636,8 @@
     const vw = window.innerWidth;
     const isMobile = vw < 768;
     const isTablet = vw >= 768 && vw < 1180;
-    const padX = isMobile ? 12 : isTablet ? (zen ? 24 : 44) : (zen ? 44 : 112);
-    const padY = isMobile ? 14 : isTablet ? (zen ? 24 : 34) : (zen ? 40 : 52);
+    const padX = isMobile ? (zen ? 0 : 12) : isTablet ? (zen ? 24 : 44) : (zen ? 44 : 112);
+    const padY = isMobile ? (zen ? 0 : 14) : isTablet ? (zen ? 24 : 34) : (zen ? 40 : 52);
     const rawW = scroller && scroller.clientWidth > 120 ? scroller.clientWidth : vw;
     const rawH = scroller && scroller.clientHeight > 120 ? scroller.clientHeight : Math.max(360, window.innerHeight - (zen ? 56 : isMobile ? 185 : 215));
     return { availW: Math.max(260, rawW - padX), availH: Math.max(300, rawH - padY) };

@@ -36,8 +36,11 @@
 .reader-colors button[aria-pressed=true]{border-color:var(--green)}
 .reader-color-dot{width:18px;height:18px;display:inline-block;border-radius:50%;flex-shrink:0}
 .reader-color-dot.yellow{background:#edcc73}.reader-color-dot.green{background:#97c499}.reader-color-dot.pink{background:#e6a2b7}.reader-color-dot.blue{background:#99bce9}
-.reader-highlight{color:inherit;border-radius:2px;cursor:pointer;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:1px 0}
-.reader-highlight.yellow{background:#e8bf4361}.reader-highlight.green{background:#70b57c57}.reader-highlight.pink{background:#de8fac61}.reader-highlight.blue{background:#79a9de61}
+.reader-highlight{color:inherit;border-radius:3px;cursor:pointer;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:1px 0;transition:filter .15s ease}
+.reader-highlight:hover{filter:brightness(.94)}
+.reader-highlight.yellow{background:rgba(246,204,68,.44)}.reader-highlight.green{background:rgba(104,196,126,.38)}.reader-highlight.pink{background:rgba(234,138,172,.40)}.reader-highlight.blue{background:rgba(108,170,236,.38)}
+.reader-selection-bar .rsb-del{color:#c0392b!important;background:rgba(192,57,43,.1)!important}
+.reader.reader-zen-mode .reader-tools-panel{z-index:92}
 .reader-tool-actions,.speech-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .reader-tool-pane :where(button:not([role=tab]):not(.reader-colors button)),.reader-vocabulary-dialog button:not(.reader-tool-close),.reader-selection-bar button,.speech-actions button{font-size:10px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--soft);min-height:37px}
 .reader-tool-pane button.reader-primary,.reader-vocabulary-dialog button.reader-primary,.speech-actions [data-speech=play]{background:var(--green);color:#fff;border-color:var(--green)}
@@ -126,7 +129,8 @@
 .pdf-text-layer span.markedContent{top:0;height:0}
 .pdf-text-layer ::selection{background:#779dc96b}
 .pdf-text-layer br::selection{background:transparent}
-.pdf-text-layer mark{color:transparent;box-shadow:none}
+.pdf-text-layer mark{color:transparent;box-shadow:none;mix-blend-mode:multiply}
+.reader[data-paper=dusk] .pdf-text-layer mark,.reader[data-paper=midnight] .pdf-text-layer mark{mix-blend-mode:screen}
 .youtube-player{width:100%;aspect-ratio:16/9;height:auto;border:0;border-radius:12px;background:#0f1813}
 .reader-source-credit{max-width:1220px;width:100%;margin:18px auto 0;border-top:1px solid var(--line);padding-top:12px;font-size:10px;line-height:1.8;color:var(--muted)}
 .reader-source-credit a{text-decoration:underline;text-underline-offset:3px}

@@ -2960,8 +2960,17 @@ body.is-scrolling .lm3d-svg{
   .reader-scroll{padding:10px 6px 18px!important}
   .reader-scroll article.book-sheet{padding:18px 16px!important}
   .reader-scroll .pdf-page-wrap canvas{max-width:100%!important;height:auto!important}
-  .reader.reader-zen-mode .reader-scroll{padding:calc(14px + env(safe-area-inset-top)) 6px calc(26px + env(safe-area-inset-bottom))!important}
-  .reader.reader-zen-mode article.book-sheet{padding:10px 8px!important}
+  /* Full-frame edge-to-edge Mobile Zen mode: zero wasted cream gap */
+  .reader.reader-zen-mode{background:#fff!important}
+  .reader.reader-zen-mode[data-paper=warm]{background:#f5ecd9!important}
+  .reader.reader-zen-mode[data-paper=sage]{background:#edf3eb!important}
+  .reader.reader-zen-mode[data-paper=dusk]{background:#1b2028!important}
+  .reader.reader-zen-mode[data-paper=midnight]{background:#0e1110!important}
+  .reader.reader-zen-mode .reader-scroll{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)!important;justify-content:safe center!important;align-items:stretch!important}
+  .reader.reader-zen-mode .pdf-page-stage{margin:auto 0!important;width:100%!important;max-width:100%!important;background:transparent!important}
+  .reader.reader-zen-mode .pdf-leaf-wrap{border-radius:0!important;box-shadow:none!important;border:0!important;width:100%!important}
+  .reader.reader-zen-mode article.book-sheet{padding:16px 14px 28px!important;border-radius:0!important;border:0!important;box-shadow:none!important;min-height:100dvh!important}
+  .reader.reader-zen-mode .reader-zen-exit{top:calc(8px + env(safe-area-inset-top))!important;right:8px!important;padding:5px 10px!important;font-size:10.5px!important;opacity:.76!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 }
 /* Cross-device smoothness: zero tap delay & virtualized book cards */
 .reader button,.reader-sheet button,.bottom-nav button{touch-action:manipulation}

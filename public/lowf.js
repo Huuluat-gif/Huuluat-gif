@@ -333,7 +333,7 @@ function initMobileReaderChrome(){
   const sc=$('#readerScroll');if(!sc)return;
   sc.addEventListener('click',e=>{
     if(!isMobileReader()||readerSheetOpen||!$('#reader').open)return;
-    if(e.target.closest('button,a,input,select,textarea,mark,.reader-ink.drawing-enabled,[data-reader-panel]'))return;
+    if(e.target.closest('button,a,input,select,textarea,mark,.reader-selection-bar,.reader-ink.drawing-enabled,[data-reader-panel]'))return;
     if(String(window.getSelection?.()||'').length)return;
     const r=sc.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
     if(x>0.25&&x<0.75&&y>0.15&&y<0.85)setReaderZen(!readerZen);
@@ -1986,8 +1986,8 @@ function ensureReaderTools(){
   if(window.LowfReaderTools)return Promise.resolve();
   if(_readerToolsPromise)return _readerToolsPromise;
   const loadScript=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error('Chưa tải được công cụ đọc sách. Hãy kiểm tra mạng và thử lại.'));document.head.appendChild(s)});
-  if(!document.querySelector('link[data-reader-css]')){const l=document.createElement('link');l.rel='stylesheet';l.href='/reader-tools.css?v=20261213c';l.dataset.readerCss='1';document.head.appendChild(l)}
-  _readerToolsPromise=loadScript('/reader-speech.js?v=20261211d').then(()=>loadScript('/reader-tools.js?v=20261211d')).catch(err=>{_readerToolsPromise=null;throw err});
+  if(!document.querySelector('link[data-reader-css]')){const l=document.createElement('link');l.rel='stylesheet';l.href='/reader-tools.css?v=20261213d';l.dataset.readerCss='1';document.head.appendChild(l)}
+  _readerToolsPromise=loadScript('/reader-speech.js?v=20261211d').then(()=>loadScript('/reader-tools.js?v=20261213d')).catch(err=>{_readerToolsPromise=null;throw err});
   return _readerToolsPromise;
 }
 async function openVocabularyLazy(){await ensureReaderTools();window.LowfReaderTools?.openVocabulary()}
@@ -2175,7 +2175,8 @@ async function renderPDF(turnDir=0){
  try{
   const rp=readerPrefs();
   renderPdfSmartBar();
-  const opts={enhanceScan:rp.scanBlend,trimMargins:rp.pdfTrim,fitMode:rp.pdfFit,zoom:rp.pdfZoom,canvas2:$('#pdfCanvas2'),directUrl:r.directPdfUrl||'',onCanvasReady:()=>{if(state.reader===r&&!r.pdfReflow){$('#readerTextStage').hidden=true;$('#pdfPageStage').hidden=false;$('#readerBody').hidden=true;$('#pdfCanvas').hidden=false;}}};
+  const mobileZenPdf=isMobileReader()&&readerZen;
+  const opts={enhanceScan:rp.scanBlend,trimMargins:mobileZenPdf?true:rp.pdfTrim,fitMode:mobileZenPdf?'width':rp.pdfFit,zoom:rp.pdfZoom,canvas2:$('#pdfCanvas2'),directUrl:r.directPdfUrl||'',onCanvasReady:()=>{if(state.reader===r&&!r.pdfReflow){$('#readerTextStage').hidden=true;$('#pdfPageStage').hidden=false;$('#readerBody').hidden=true;$('#pdfCanvas').hidden=false;}}};
   const result=r.type==='remote'?await BookMedia.renderRemotePDF(r.id,r.title,$('#pdfCanvas'),r.page,$('#pdfTextLayer'),opts):await BookMedia.renderPDF(r.id,$('#pdfCanvas'),r.page,$('#pdfTextLayer'),opts);
   if(state.reader!==r)return;
   r.page=result.page;r.pageEnd=result.pageEnd||result.page;r.pageStep=result.pageStep||1;r.pages=result.pages;r.pdfText=result.text||'';r.pdfParagraphs=result.paragraphs||[];r.isScan=!!result.isScan;
