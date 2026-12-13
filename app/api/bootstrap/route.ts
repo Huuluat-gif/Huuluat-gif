@@ -7,6 +7,7 @@ import { defaultDesign } from '@/lib/validation';
 import { getCommerceStatus, getPurchasedBookIds } from '@/lib/commerce';
 import { getCanonicalOrigin, getStagingOrigin, isIsolatedPreviewEnv } from '@/lib/env';
 import { getOrLoadPublicCatalog, BOOT_EDGE_CACHE_PATH, type CachedCatalogRow } from '@/lib/bootstrap-cache';
+import { isDbLessPreview, proxyPreviewGet } from '@/lib/preview-proxy';
 
 export const dynamic = 'force-dynamic';
 
@@ -84,6 +85,7 @@ async function loadPublicCatalog() {
 }
 
 export const GET = route(async (request) => {
+  if (isDbLessPreview()) return proxyPreviewGet(request);
   const sql = getSQL();
   const reqUrl = new URL(request.url);
   const draftRequested = reqUrl.searchParams.get('designPreview') === '1';
