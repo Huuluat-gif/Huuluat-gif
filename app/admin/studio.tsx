@@ -5389,10 +5389,10 @@ function OperationsHealthPanel({ onNavigateBooks }: { onNavigateBooks: () => voi
     try {
       let deletedTotal = 0;
       let freedMB = 0;
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < 15; i++) {
         const res = await request<{ deleted: number; freedMB: number; remainingOrphans: number }>(
           "/api/admin/storage/maintenance",
-          { method: "POST", body: JSON.stringify({ action: "delete-orphans", limit: 25 }) }
+          { method: "POST", body: JSON.stringify({ action: "delete-orphans", limit: 500 }) }
         );
         deletedTotal += res.deleted || 0;
         freedMB += res.freedMB || 0;

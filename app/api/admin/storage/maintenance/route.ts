@@ -12,7 +12,7 @@ async function buildProtectedKeySet() {
   const sql = getSQL();
   const [contentRows, designRows, profileRows, assetRows] = await Promise.all([
     // NEVER touch any published content (books, tracks, posts, videos, plans)
-    sql`SELECT id, kind, (data - 'chapters')::text AS meta FROM lowf_content WHERE status = 'published'`,
+    sql`SELECT (data - 'chapters' - 'description' - 'summary')::text AS meta FROM lowf_content WHERE status = 'published'`,
     sql`SELECT settings::text AS meta FROM lowf_design_versions`,
     sql`SELECT COALESCE(avatar_url, '') AS meta FROM lowf_profiles WHERE avatar_url IS NOT NULL`,
     sql`SELECT id::text AS id, pathname FROM lowf_assets`,
@@ -91,7 +91,10 @@ export const POST = route(async (request) => {
   await requireAdmin();
   const body = (await request.json().catch(() => ({}))) as { action?: string; limit?: number };
   const action = String(body.action || '');
-  const limit = Math.max(1, Math.min(35, Number(body.limit) || 25));
+  const limit =
+    action === 'delete-orphans'
+      ? Math.max(1, Math.min(800, Number(body.limit) || 500))
+      : Math.max(1, Math.min(35, Number(body.limit) || 25));
 
   if (action === 'delete-orphans') {
     const [objects, { protectedKeys, assetByKey }] = await Promise.all([
