@@ -2,10 +2,12 @@ import { route } from '@/lib/api';
 import { authorizeAssetRead, signedAssetURL, streamPublicImageAsset } from '@/lib/assets';
 import { isR2Path, r2PublicUrl } from '@/lib/r2';
 import { storageStream } from '@/lib/storage';
+import { isDbLessPreview, proxyPreviewGet } from '@/lib/preview-proxy';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const GET = route(async (request: Request, context: { params: Promise<{ id: string }> }) => {
+  if (isDbLessPreview()) return proxyPreviewGet(request);
   const { id } = await context.params;
   const asset = await authorizeAssetRead(id);
   if (asset.isPublic && asset.kind === 'image') {

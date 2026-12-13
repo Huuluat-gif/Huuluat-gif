@@ -7,6 +7,7 @@ import { idSchema } from '@/lib/validation';
 import { hasPurchasedBook } from '@/lib/commerce';
 import { isR2Path, r2PublicUrl } from '@/lib/r2';
 import { storageSignedGetUrl } from '@/lib/storage';
+import { isDbLessPreview, proxyPreviewGet } from '@/lib/preview-proxy';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +20,7 @@ export const dynamic = 'force-dynamic';
  *   streams HTTP 206 Range chunks directly from R2 APAC (~30-60ms) without bouncing through US serverless.
  */
 export const GET = route(async (request, context: { params: Promise<{ id: string }> }) => {
+  if (isDbLessPreview()) return proxyPreviewGet(request);
   const { id } = await context.params;
   idSchema.parse(id);
 
