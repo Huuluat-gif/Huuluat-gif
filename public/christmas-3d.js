@@ -432,49 +432,239 @@
     return st.treeSprites[key];
   }
 
-  function drawRealisticChristmasTree(ctx, cx, baseY, scale, t, tiltX, isLight) {
-    const sprite = getStaticTreeSprite(isLight);
+  function drawGift3D(ctx, x, y, w, h, d, bodyCol, sideCol, topCol, ribCol, tiltAng) {
     ctx.save();
-    ctx.translate(cx + tiltX * 3, baseY);
+    ctx.translate(x, y);
+    ctx.rotate(tiltAng || 0);
+    ctx.fillStyle = 'rgba(6, 14, 18, 0.34)';
+    ctx.beginPath(); ctx.ellipse(d * 0.25, 3, w * 0.65, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = sideCol;
+    ctx.beginPath();
+    ctx.moveTo(w / 2, -h); ctx.lineTo(w / 2 + d, -h - d * 0.42); ctx.lineTo(w / 2 + d, -d * 0.42); ctx.lineTo(w / 2, 0);
+    ctx.closePath(); ctx.fill();
+    const fg = ctx.createLinearGradient(-w / 2, -h, w / 2, 0);
+    fg.addColorStop(0, bodyCol); fg.addColorStop(1, sideCol);
+    ctx.fillStyle = fg;
+    ctx.beginPath(); ctx.roundRect(-w / 2, -h, w, h, [2, 2, 3, 3]); ctx.fill();
+    const lw = w + 3, ld = d + 1.5;
+    ctx.fillStyle = topCol;
+    ctx.beginPath();
+    ctx.moveTo(-lw / 2, -h); ctx.lineTo(-lw / 2 + ld, -h - ld * 0.42); ctx.lineTo(lw / 2 + ld, -h - ld * 0.42); ctx.lineTo(lw / 2, -h);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = bodyCol; ctx.fillRect(-lw / 2, -h, lw, 5.5);
+    ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(-w / 2, -h + 5.5, w, 2);
+    const rw = Math.max(3.6, w * 0.17);
+    ctx.fillStyle = ribCol;
+    ctx.fillRect(-rw / 2, -h, rw, h);
+    ctx.fillRect(-w / 2, -h * 0.56, w, rw * 0.75);
+    ctx.beginPath();
+    ctx.moveTo(w / 2 + d * 0.36, -h - d * 0.15); ctx.lineTo(w / 2 + d * 0.64, -h - d * 0.27);
+    ctx.lineTo(w / 2 + d * 0.64, -d * 0.27); ctx.lineTo(w / 2 + d * 0.36, -d * 0.15);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-rw / 2, -h); ctx.lineTo(-rw / 2 + ld, -h - ld * 0.42);
+    ctx.lineTo(rw / 2 + ld, -h - ld * 0.42); ctx.lineTo(rw / 2, -h);
+    ctx.closePath(); ctx.fill();
+    const bx = ld * 0.48, by = -h - ld * 0.22;
+    ctx.strokeStyle = ribCol; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.ellipse(bx - 5.5, by - 3.5, 6.2, 3.4, -0.42, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(bx + 5.5, by - 3.5, 6.2, 3.4, 0.42, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#fff5d1'; ctx.beginPath(); ctx.arc(bx, by - 2, 2.3, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawRealisticChristmasTree(ctx, cx, baseY, scale, t, tiltX, isLight) {
+    ctx.save();
+    ctx.translate(cx, baseY);
     ctx.scale(scale, scale);
 
-    // 1. Warm volumetric aura behind cached spruce tree
-    const musicBoost = st.beatPulse * 0.12;
-    const aura = ctx.createRadialGradient(0, -125, 14, 0, -125, 148 + st.beatPulse * 14);
-    aura.addColorStop(0, isLight ? `rgba(226,178,96,${0.20 + musicBoost})` : `rgba(255,204,112,${0.22 + musicBoost})`);
-    aura.addColorStop(0.55, 'rgba(200,145,70,0.05)');
-    aura.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = aura;
-    ctx.beginPath(); ctx.arc(0, -125, 148 + st.beatPulse * 14, 0, Math.PI * 2); ctx.fill();
-
-    // 2. Single ultra-fast GPU blit of cached 15-tier spruce tree, ornaments & isometric gifts!
+    const sway = Math.sin(t * 1.15) * 0.012 + tiltX * 0.016;
     const bounce = st.giftBurst > 0 ? Math.sin(st.giftBurst * Math.PI * 3) * 4 * st.giftBurst : 0;
-    ctx.drawImage(sprite.canvas, -sprite.w / 2, -(sprite.h - 32) - bounce, sprite.w, sprite.h);
+    const musicBoost = st.beatPulse * 0.14;
 
-    // 3. Lightweight animated twinkling fairy lights & star halo overlay
+    // 1. Ambient golden ground glow & snow shadow
+    const groundAura = ctx.createRadialGradient(0, -14, 12, 0, -4, 128 + st.beatPulse * 12);
+    groundAura.addColorStop(0, isLight ? `rgba(255,224,146,${0.34 + musicBoost})` : `rgba(255,206,112,${0.26 + musicBoost})`);
+    groundAura.addColorStop(0.55, isLight ? 'rgba(190,212,232,0.22)' : 'rgba(90,140,115,0.08)');
+    groundAura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = groundAura;
+    ctx.beginPath(); ctx.ellipse(0, -4, 124, 32, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = isLight ? 'rgba(38,52,68,0.18)' : 'rgba(0,0,0,0.48)';
+    ctx.beginPath(); ctx.ellipse(tiltX * -3, 2, 84, 14, 0, 0, Math.PI * 2); ctx.fill();
+
+    // 2. Back-row 3D Gift Boxes
+    drawGift3D(ctx, -56 + tiltX * 2, -4 - bounce * 0.4, 24, 22, 9, '#1f4168', '#11253d', '#335f91', '#d9e6f5', -0.04);
+    drawGift3D(ctx, 56 + tiltX * 2, -4 - bounce * 0.4, 26, 20, 9, '#8c2032', '#52101c', '#b83247', '#f6d584', 0.04);
+
+    // 3. Textured 3D Wood Trunk
+    const trunkG = ctx.createLinearGradient(-12, -40, 14, 0);
+    trunkG.addColorStop(0, '#3a2214'); trunkG.addColorStop(0.45, '#5e3922'); trunkG.addColorStop(1, '#26140b');
+    ctx.fillStyle = trunkG;
+    ctx.beginPath(); ctx.moveTo(-11, 2); ctx.lineTo(-8, -36); ctx.lineTo(8, -36); ctx.lineTo(12, 2); ctx.closePath(); ctx.fill();
+
+    // 4. Volumetric 7-Tier Layered Nordic Spruce Foliage
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 24; i++) {
-      const u = i / 23;
-      const theta = u * Math.PI * 2 * 4.4 + t * 0.18;
-      if (Math.cos(theta) < -0.15) continue;
-      const rad = 84 * (1 - u * 0.85) + 5;
-      const lx = Math.sin(theta) * rad;
-      const ly = -34 - u * 190 + Math.cos(theta) * 5;
-      const pulse = 0.62 + 0.38 * Math.sin(t * 2.9 + i * 1.4) + st.beatPulse * 0.28;
-      const glow = ctx.createRadialGradient(lx, ly, 0.5, lx, ly, 10.5 * pulse);
-      glow.addColorStop(0, `rgba(255, 250, 218, ${Math.min(1, 0.92 * pulse)})`);
-      glow.addColorStop(0.4, `rgba(255, 198, 92, ${Math.min(0.75, 0.48 * pulse)})`);
-      glow.addColorStop(1, 'rgba(255, 168, 45, 0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath(); ctx.arc(lx, ly, 10.5 * pulse, 0, Math.PI * 2); ctx.fill();
+    ctx.translate(0, -bounce * 0.5);
+    ctx.rotate(sway);
+
+    const tiers = [
+      { y: -30,  w: 88, h: 48, lobes: 7 },
+      { y: -62,  w: 78, h: 46, lobes: 7 },
+      { y: -92,  w: 67, h: 43, lobes: 6 },
+      { y: -120, w: 56, h: 40, lobes: 6 },
+      { y: -146, w: 44, h: 36, lobes: 5 },
+      { y: -170, w: 32, h: 32, lobes: 5 },
+      { y: -191, w: 20, h: 28, lobes: 3 },
+    ];
+
+    const innerGlow = ctx.createRadialGradient(0, -112, 8, 0, -112, 96);
+    innerGlow.addColorStop(0, `rgba(255,222,134,${0.22 + musicBoost})`);
+    innerGlow.addColorStop(1, 'rgba(255,222,134,0)');
+    ctx.fillStyle = innerGlow;
+    ctx.beginPath(); ctx.ellipse(0, -112, 88, 96, 0, 0, Math.PI * 2); ctx.fill();
+
+    for (let ti = 0; ti < tiers.length; ti++) {
+      const tier = tiers[ti];
+      const shift = tiltX * (ti * 0.55 - 1.2);
+      ctx.save();
+      ctx.translate(shift, 0);
+
+      ctx.fillStyle = '#072215';
+      ctx.beginPath();
+      ctx.moveTo(0, tier.y - tier.h);
+      ctx.quadraticCurveTo(tier.w * 0.56, tier.y - tier.h * 0.22, tier.w, tier.y + 4);
+      for (let k = tier.lobes - 1; k >= 0; k--) {
+        const x1 = -tier.w + (2 * tier.w * (k + 0.5)) / tier.lobes;
+        const x0 = -tier.w + (2 * tier.w * k) / tier.lobes;
+        ctx.quadraticCurveTo(x1, tier.y + 13, x0, tier.y + 4);
+      }
+      ctx.quadraticCurveTo(-tier.w * 0.56, tier.y - tier.h * 0.22, 0, tier.y - tier.h);
+      ctx.closePath(); ctx.fill();
+
+      const pineG = ctx.createRadialGradient(-tier.w * 0.24, tier.y - tier.h * 0.55, 4, 0, tier.y - tier.h * 0.2, tier.w * 1.15);
+      pineG.addColorStop(0, '#2a8552'); pineG.addColorStop(0.42, '#175e39');
+      pineG.addColorStop(0.82, '#0d3e24'); pineG.addColorStop(1, '#072716');
+      ctx.fillStyle = pineG;
+      ctx.beginPath();
+      ctx.moveTo(0, tier.y - tier.h);
+      ctx.quadraticCurveTo(tier.w * 0.52, tier.y - tier.h * 0.28, tier.w * 0.97, tier.y);
+      for (let k = tier.lobes - 1; k >= 0; k--) {
+        const x1 = -tier.w * 0.97 + (1.94 * tier.w * (k + 0.5)) / tier.lobes;
+        const x0 = -tier.w * 0.97 + (1.94 * tier.w * k) / tier.lobes;
+        ctx.quadraticCurveTo(x1, tier.y + 9, x0, tier.y);
+      }
+      ctx.quadraticCurveTo(-tier.w * 0.52, tier.y - tier.h * 0.28, 0, tier.y - tier.h);
+      ctx.closePath(); ctx.fill();
+
+      for (let k = 0; k < tier.lobes; k++) {
+        const bx = -tier.w * 0.84 + (1.68 * tier.w * (k + 0.5)) / tier.lobes;
+        const by = tier.y + 2;
+        ctx.strokeStyle = 'rgba(72,168,112,0.34)'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(bx * 0.62, tier.y - tier.h * 0.45); ctx.quadraticCurveTo(bx * 0.88, tier.y - tier.h * 0.12, bx, by); ctx.stroke();
+        const snowG = ctx.createRadialGradient(bx, by - 1, 1, bx, by, 12);
+        snowG.addColorStop(0, isLight ? 'rgba(255,255,255,0.92)' : 'rgba(236,246,255,0.72)');
+        snowG.addColorStop(1, 'rgba(236,246,255,0)');
+        ctx.fillStyle = snowG;
+        ctx.beginPath(); ctx.ellipse(bx, by - 1, Math.max(5.5, tier.w * 0.11), 3.6, (bx / Math.max(1, tier.w)) * 0.25, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
     }
-    const sp = 0.86 + 0.14 * Math.sin(t * 2.5) + st.beatPulse * 0.22;
-    const sg = ctx.createRadialGradient(0, -242, 2, 0, -242, 36 * sp);
-    sg.addColorStop(0, 'rgba(255,252,224,0.92)'); sg.addColorStop(0.35, 'rgba(255,208,108,0.46)'); sg.addColorStop(1, 'rgba(255,180,55,0)');
-    ctx.fillStyle = sg;
-    ctx.beginPath(); ctx.arc(0, -242, 36 * sp, 0, Math.PI * 2); ctx.fill();
+
+    // 5. 3D Helical Golden Tinsel Garland + Warm Bokeh Fairy Lights
+    ctx.save();
+    ctx.strokeStyle = 'rgba(246,212,124,0.36)'; ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i <= 72; i++) {
+      const p = i / 72;
+      const y = -32 - p * 174;
+      const maxR = (1 - p * 0.88) * 78;
+      const ang = p * Math.PI * 7.2 + tiltX * 0.32;
+      if (Math.cos(ang) >= -0.15) {
+        const x = Math.sin(ang) * maxR;
+        if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+      } else { started = false; }
+    }
+    ctx.stroke();
+
+    for (let i = 0; i < 32; i++) {
+      const p = (i + 0.5) / 32;
+      const y = -34 - p * 172;
+      const maxR = (1 - p * 0.88) * 77;
+      const ang = p * Math.PI * 7.2 + tiltX * 0.32;
+      const z = Math.cos(ang);
+      if (z < -0.1) continue;
+      const x = Math.sin(ang) * maxR;
+      const depthAlpha = 0.45 + 0.55 * ((z + 0.1) / 1.1);
+      const pulse = 0.62 + 0.38 * Math.sin(t * 3.4 + i * 1.15) + st.beatPulse * 0.22;
+      const warm = i % 4 === 0 ? [255, 224, 150] : i % 4 === 1 ? [255, 198, 102] : i % 4 === 2 ? [255, 245, 214] : [255, 168, 120];
+      const glowR = (7 + pulse * 6.2) * depthAlpha;
+      const lg = ctx.createRadialGradient(x, y, 0.6, x, y, glowR);
+      lg.addColorStop(0, `rgba(255,253,238,${Math.min(1, 0.95 * pulse * depthAlpha)})`);
+      lg.addColorStop(0.35, `rgba(${warm[0]},${warm[1]},${warm[2]},${Math.min(0.85, 0.55 * pulse * depthAlpha)})`);
+      lg.addColorStop(1, 'rgba(255,200,100,0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath(); ctx.arc(x, y, glowR, 0, Math.PI * 2); ctx.fill();
+      if (pulse > 0.88 && z > 0.4) drawHeroSparkleStar(ctx, x, y, 5.2, '#fff9e0', 0.72 * depthAlpha);
+    }
     ctx.restore();
+
+    // 6. Glossy 3D Glass Ornaments
+    const ornaments = [
+      { x: -46, y: -44, r: 7.4, c1: '#ff6b78', c2: '#b8182b', c3: '#520711' },
+      { x:  42, y: -48, r: 7.2, c1: '#fff1b8', c2: '#dfa93f', c3: '#7a520e' },
+      { x:  -6, y: -56, r: 6.8, c1: '#ffffff', c2: '#d9e3ee', c3: '#7a8da3' },
+      { x: -34, y: -76, r: 6.8, c1: '#fff1b8', c2: '#dfa93f', c3: '#7a520e' },
+      { x:  28, y: -80, r: 7.0, c1: '#ff6b78', c2: '#b8182b', c3: '#520711' },
+      { x:   4, y: -96, r: 6.4, c1: '#8cc7ff', c2: '#2d6bb0', c3: '#102b4f' },
+      { x: -24, y: -110, r: 6.2, c1: '#ff6b78', c2: '#b8182b', c3: '#520711' },
+      { x:  24, y: -116, r: 6.0, c1: '#ffffff', c2: '#d9e3ee', c3: '#7a8da3' },
+      { x: -12, y: -138, r: 5.5, c1: '#fff1b8', c2: '#dfa93f', c3: '#7a520e' },
+      { x:  15, y: -144, r: 5.4, c1: '#ff6b78', c2: '#b8182b', c3: '#520711' },
+      { x:  -4, y: -168, r: 4.8, c1: '#fff1b8', c2: '#dfa93f', c3: '#7a520e' },
+      { x:  10, y: -176, r: 4.5, c1: '#8cc7ff', c2: '#2d6bb0', c3: '#102b4f' },
+    ];
+    for (const o of ornaments) {
+      const ox = o.x + tiltX * 4.2, oy = o.y;
+      ctx.fillStyle = '#e5be64'; ctx.fillRect(ox - 2, oy - o.r - 2.4, 4, 2.8);
+      const og = ctx.createRadialGradient(ox - o.r * 0.34, oy - o.r * 0.34, o.r * 0.1, ox, oy, o.r);
+      og.addColorStop(0, o.c1); og.addColorStop(0.55, o.c2); og.addColorStop(1, o.c3);
+      ctx.fillStyle = og; ctx.beginPath(); ctx.arc(ox, oy, o.r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.78)';
+      ctx.beginPath(); ctx.ellipse(ox - o.r * 0.32, oy - o.r * 0.34, o.r * 0.24, o.r * 0.14, -0.6, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 7. Radiant 3D Star of Bethlehem Topper
+    const starPulse = 0.88 + 0.12 * Math.sin(t * 3.2) + st.beatPulse * 0.18;
+    ctx.save();
+    ctx.translate(tiltX * 2.5, -222);
+    const sHalo = ctx.createRadialGradient(0, 0, 2, 0, 0, 44 * starPulse);
+    sHalo.addColorStop(0, 'rgba(255,250,214,0.95)'); sHalo.addColorStop(0.32, 'rgba(252,210,108,0.42)'); sHalo.addColorStop(1, 'rgba(252,210,108,0)');
+    ctx.fillStyle = sHalo; ctx.beginPath(); ctx.arc(0, 0, 44 * starPulse, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.rotate(t * 0.22);
+    drawHeroSparkleStar(ctx, 0, 0, 24 * starPulse, 'rgba(255,244,194,0.55)', 0.7);
+    ctx.restore();
+    const starG = ctx.createRadialGradient(-3, -4, 1, 0, 0, 16);
+    starG.addColorStop(0, '#ffffff'); starG.addColorStop(0.38, '#ffe999'); starG.addColorStop(0.85, '#df9f2e'); starG.addColorStop(1, '#9c6312');
+    ctx.fillStyle = starG;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+      const rad = i % 2 === 0 ? 15.5 : 6.6;
+      const px = Math.cos(ang) * rad, py = Math.sin(ang) * rad;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.restore(); // end sway
+
+    // 8. Foreground 3D Luxury Wrapped Gift Boxes
+    const fg = tiltX * 6.5;
+    drawGift3D(ctx, -38 + fg, 4 - bounce * 0.6, 34, 26, 11, '#c82333', '#7a111d', '#e44252', '#f7d683', -0.03);
+    drawGift3D(ctx,   2 + fg, 7 - bounce * 0.8, 30, 23, 10, '#1e6942', '#0f3f26', '#338d5c', '#f8dc8c', 0.01);
+    drawGift3D(ctx,  40 + fg, 4 - bounce * 0.6, 28, 28, 10, '#f4ebd8', '#cfc2a8', '#fffaf0', '#b81d2c', 0.04);
+    drawGift3D(ctx, -16 + fg, 12 - bounce, 22, 16, 8, '#e3b349', '#9c7119', '#f9d97e', '#b81d2c', -0.05);
 
     for (const mn of st.musicNotes) {
       ctx.save();
@@ -1271,8 +1461,10 @@
         drawSantaAndReindeer(ctx, 0, 0, t, light);
         ctx.restore();
 
-        const duoScale = hw < 520 ? 0.62 : Math.min(1.04, Math.max(0.78, hh / 345));
-        drawHeroSantaAndSnowman(ctx, hw - (hw < 520 ? 74 : 106), hh - 18, duoScale, t, tiltX, light);
+        const treeScale = hw < 520 ? 0.56 : Math.min(0.92, Math.max(0.72, hh / 365));
+        const duoScale = hw < 520 ? 0.54 : Math.min(0.84, Math.max(0.68, hh / 410));
+        drawRealisticChristmasTree(ctx, hw - (hw < 520 ? 58 : 78), hh - 18, treeScale, t, tiltX, light);
+        drawHeroSantaAndSnowman(ctx, hw - (hw < 520 ? 128 : 178), hh - 14, duoScale, t, tiltX, light);
 
         for (let i = st.sparkles.length - 1; i >= 0; i--) {
           const sp = st.sparkles[i];
