@@ -104,12 +104,13 @@ async function r2SignedFetch(
     range?: string;
     cacheControl?: string;
     query?: Record<string, string>;
+    extraHeaders?: Record<string, string>;
     retries?: number;
   }
 ): Promise<Response> {
   const cfg = requireR2();
   const host = `${cfg.accountId}.r2.cloudflarestorage.com`;
-  const canonicalUri = encodeKeyPath(cfg.bucket, key);
+  const canonicalUri = key ? encodeKeyPath(cfg.bucket, key) : `/${encodeRFC3986(cfg.bucket)}`;
   const queryEntries = Object.entries(options?.query || {}).sort((a, b) => a[0].localeCompare(b[0]));
   const canonicalQuery = queryEntries
     .map(([k, v]) => `${encodeRFC3986(k)}=${encodeRFC3986(v)}`)
@@ -131,6 +132,11 @@ async function r2SignedFetch(
       if (options?.contentType) headersToSign['content-type'] = options.contentType;
       if (options?.cacheControl) headersToSign['cache-control'] = options.cacheControl;
       if (options?.range) headersToSign['range'] = options.range;
+      if (options?.extraHeaders) {
+        for (const [hk, hv] of Object.entries(options.extraHeaders)) {
+          headersToSign[hk.toLowerCase()] = hv;
+        }
+      }
 
       const sortedNames = Object.keys(headersToSign).sort();
       const canonicalHeaders = sortedNames.map((k) => `${k}:${headersToSign[k]}\n`).join('');
@@ -165,6 +171,11 @@ async function r2SignedFetch(
       if (options?.contentType) reqHeaders['Content-Type'] = options.contentType;
       if (options?.cacheControl) reqHeaders['Cache-Control'] = options.cacheControl;
       if (options?.range) reqHeaders['Range'] = options.range;
+      if (options?.extraHeaders) {
+        for (const [hk, hv] of Object.entries(options.extraHeaders)) {
+          reqHeaders[hk] = hv;
+        }
+      }
 
       const fullUrl = `https://${host}${canonicalUri}${canonicalQuery ? `?${canonicalQuery}` : ''}`;
       const res = await fetch(fullUrl, {
@@ -300,4 +311,58 @@ export async function r2DeleteObjects(keys: string[]): Promise<number> {
     );
   }
   return deleted;
+}
+
+export interface R2ListedObject {
+  key: string;
+  size: number;
+  storageClass: string;
+}
+
+function decodeXmlEntities(s: string): string {
+  return s
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'");
+}
+
+export async function r2ListAllObjects(maxPages = 20): Promise<R2ListedObject[]> {
+  const items: R2ListedObject[] = [];
+  let token = '';
+  for (let page = 0; page < maxPages; page++) {
+    const query: Record<string, string> = { 'list-type': '2', 'max-keys': '1000' };
+    if (token) query['continuation-token'] = token;
+    const res = await r2SignedFetch('GET', '', { query });
+    if (!res.ok) throw new HttpError(502, `R2 ListObjectsV2 failed (HTTP ${res.status}).`);
+    const xml = await res.text();
+    for (const match of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
+      const block = match[1];
+      const key = decodeXmlEntities((block.match(/<Key>([\s\S]*?)<\/Key>/)?.[1] || '').trim());
+      const size = Number(block.match(/<Size>(\d+)<\/Size>/)?.[1] || '0');
+      const storageClass = (block.match(/<StorageClass>([\s\S]*?)<\/StorageClass>/)?.[1] || 'STANDARD').trim();
+      if (key) items.push({ key, size, storageClass });
+    }
+    const truncated = /<IsTruncated>true<\/IsTruncated>/i.test(xml);
+    const next = decodeXmlEntities((xml.match(/<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/)?.[1] || '').trim());
+    if (!truncated || !next) break;
+    token = next;
+  }
+  return items;
+}
+
+export async function r2CopyToStandard(key: string): Promise<boolean> {
+  const cfg = requireR2();
+  const cleanKey = key.replace(/^\/+/, '');
+  const encodedSrc = encodeKeyPath(cfg.bucket, cleanKey);
+  const res = await r2SignedFetch('PUT', cleanKey, {
+    extraHeaders: {
+      'x-amz-copy-source': encodedSrc,
+      'x-amz-storage-class': 'STANDARD',
+      'x-amz-metadata-directive': 'COPY',
+    },
+    retries: 2,
+  });
+  return res.ok;
 }

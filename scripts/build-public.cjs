@@ -8,4 +8,15 @@ const nodes={};for(const name of names){const key=name.split('-').map(x=>x[0].to
 const runtime=`/* Lucide Icons, ISC license. Copyright Lucide Contributors. */\n(()=>{const nodes=${JSON.stringify(nodes)};window.lucide={createIcons(){document.querySelectorAll('[data-lucide]').forEach(el=>{const name=el.dataset.lucide;if(!nodes[name])return;const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');for(const [key,value]of Object.entries({xmlns:'http://www.w3.org/2000/svg',width:24,height:24,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':2,'stroke-linecap':'round','stroke-linejoin':'round',class:'lucide lucide-'+name+' '+(el.getAttribute('class')||''),'aria-hidden':'true'}))svg.setAttribute(key,value);nodes[name].forEach(([tag,attrs])=>{const item=document.createElementNS('http://www.w3.org/2000/svg',tag);Object.entries(attrs).forEach(([key,value])=>item.setAttribute(key,value));svg.append(item)});el.replaceWith(svg)})}}})();`;
 fs.writeFileSync(path.join(dir,'icons.js'),runtime);
 fs.copyFileSync(path.join(dir,'lowf.html'),path.join(dir,'index.html'));
+if(process.env.CI||process.env.CF_PAGES){
+  for(const f of ['lowf.css','reader-tools.css']){
+    const p=path.join(dir,f);
+    if(fs.existsSync(p)){
+      const raw=fs.readFileSync(p,'utf8');
+      const min=raw.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\s*([{}:;,>~])\s*/g,'$1').replace(/\s+/g,' ').replace(/;}/g,'}').trim();
+      fs.writeFileSync(p,min);
+      console.log(`Minified ${f}: ${(raw.length/1024).toFixed(1)}KB -> ${(min.length/1024).toFixed(1)}KB`);
+    }
+  }
+}
 console.log('Bundled '+names.size+' public icon nodes and synced index.html.');
