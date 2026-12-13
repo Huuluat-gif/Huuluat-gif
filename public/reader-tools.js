@@ -23,8 +23,10 @@
   }catch{}
   const uid=()=>String(bridge.getContext().user?.id||'');
   const key=c=>[c.bookId,c.chapter,c.page,String(c.user?.id||'')].join('|');
-  const samePage=a=>a.bookId===context.bookId&&a.chapter===context.chapter&&a.page===context.page;
-  const textRoot=()=>context.type==='chapters'?$('#readerBody'):$('#pdfTextLayer');
+  const isPdfSpread=()=>context.type!=='chapters'&&$('#pdfLeaf2')&&!$('#pdfLeaf2').hidden;
+  const samePage=a=>a.bookId===context.bookId&&a.chapter===context.chapter&&(a.page===context.page||(isPdfSpread()&&a.page===context.page+1));
+  const textRoots=()=>context.type==='chapters'?[$('#readerBody')].filter(Boolean):[$('#pdfTextLayer'),isPdfSpread()?$('#pdfTextLayer2'):null].filter(Boolean);
+  const textRoot=()=>textRoots()[0]||null;
   const stage=()=>context.type==='chapters'?$('#readerTextStage'):$('#pdfPageStage');
   const own=()=>{if(uid())return true;bridge.requestAuth();return false;};
   const locationLabel=()=>context.type==='chapters'?`Chương ${context.chapter+1}`:`Trang ${context.page}`;
@@ -101,20 +103,21 @@
     if(!reader.open||!context.ready||penMode){setSelectionBarVisible(false);return;}
     const selection=window.getSelection();
     if(!selection?.rangeCount||selection.isCollapsed){if(!activeMarkId)setSelectionBarVisible(false);return;}
-    const range=selection.getRangeAt(0),root=textRoot();
-    if(!root||!root.contains(range.startContainer)||!root.contains(range.endContainer)){setSelectionBarVisible(false);return;}
+    const range=selection.getRangeAt(0);
+    const root=textRoots().find(r=>r.contains(range.startContainer)&&r.contains(range.endContainer));
+    if(!root){setSelectionBarVisible(false);return;}
     const quote=range.toString();if(!quote.trim()||quote.length>3000){setSelectionBarVisible(false);return;}
-    const value={quote,anchor:{start:rootOffset(root,range.startContainer,range.startOffset),end:rootOffset(root,range.endContainer,range.endOffset)}};
-    if(selected?.quote!==value.quote||selected?.anchor?.start!==value.anchor.start||selected?.anchor?.end!==value.anchor.end)noteSelection(value);
+    const pageNum=root.id==='pdfTextLayer2'?context.page+1:context.page;
+    const value={quote,page:pageNum,anchor:{start:rootOffset(root,range.startContainer,range.startOffset),end:rootOffset(root,range.endContainer,range.endOffset)}};
+    if(selected?.quote!==value.quote||selected?.page!==value.page||selected?.anchor?.start!==value.anchor.start||selected?.anchor?.end!==value.anchor.end)noteSelection(value);
     setSelectionBarMode(null);
     positionSelectionBar(range.getBoundingClientRect());
   }
   function unwrapHighlights(root){$$('mark[data-annotation-id]',root).forEach(mark=>mark.replaceWith(...mark.childNodes));root.normalize();}
-  function renderHighlights(){
-    const root=textRoot();if(!root||!context.ready)return;unwrapHighlights(root);
+  function renderHighlightsInRoot(root,pageNum){
+    if(!root)return;unwrapHighlights(root);
     const content=root.textContent;
-    // Walk once per note. The number of visible notes is bounded by the API page.
-    for(const annotation of annotations.filter(a=>samePage(a)&&a.quote)){
+    for(const annotation of annotations.filter(a=>a.bookId===context.bookId&&a.chapter===context.chapter&&a.page===pageNum&&a.quote)){
       let start=annotation.anchor?.start,end=annotation.anchor?.end;
       if(!Number.isInteger(start)||content.slice(start,end)!==annotation.quote){start=content.indexOf(annotation.quote);end=start+annotation.quote.length;}
       if(start<0||end<=start||end>content.length)continue;
@@ -125,6 +128,12 @@
         const range=document.createRange();range.setStart(item.node,item.from);range.setEnd(item.node,item.to);
         const mark=document.createElement('mark');mark.className='reader-highlight '+(colors[annotation.color]?annotation.color:'yellow');mark.dataset.annotationId=annotation.id;mark.title=annotation.note||'Đoạn đã đánh dấu';range.surroundContents(mark);
       }
+    }
+  }
+  function renderHighlights(){
+    if(!context.ready)return;
+    for(const root of textRoots()){
+      renderHighlightsInRoot(root,root.id==='pdfTextLayer2'?context.page+1:context.page);
     }
   }
   function renderNotes(){
@@ -144,15 +153,16 @@
     }catch(error){if(epoch===annotationEpoch)status('#noteStatus',error.message,true);}
     finally{if(epoch===annotationEpoch){annotationLoading=false;renderNotes();}}
   }
-  function annotationBody(extra={}){return{bookId:context.bookId,chapter:context.chapter,page:context.page,color,...extra};}
+  function annotationBody(extra={}){return{bookId:context.bookId,chapter:context.chapter,page:selected?.page||context.page,color,...extra};}
   async function saveNote(highlight=false){
     if(!context.ready)return;
     const note=highlight?'':$('#readerNote').value.trim(),quote=selected?.quote||'';
     if(!note&&!quote){status('#noteStatus','Hãy bôi chọn văn bản hoặc viết một ghi chú trước.',true);return;}
+    const targetPage=selected?.page||context.page;
     // Guest instant local highlight fallback so readers can highlight without hitting a login wall
     if(!uid()){
       if(!highlight){own();return;}
-      const localItem={id:editId||('local-'+Date.now()+'-'+Math.random().toString(36).slice(2,7)),bookId:context.bookId,chapter:context.chapter,page:context.page,color,quote,note:'',anchor:selected?.anchor};
+      const localItem={id:editId||('local-'+Date.now()+'-'+Math.random().toString(36).slice(2,7)),bookId:context.bookId,chapter:context.chapter,page:targetPage,color,quote,note:'',anchor:selected?.anchor};
       annotations=[localItem,...annotations.filter(a=>a.id!==localItem.id)];
       writeGuestHighlights([localItem,...readGuestHighlights().filter(a=>a.id!==localItem.id)]);
       noteSelection(null);window.getSelection()?.removeAllRanges();setSelectionBarVisible(false);renderHighlights();renderNotes();
@@ -164,7 +174,7 @@
     let tempId='';
     if(highlight&&quote){
       tempId=editId||('opt-'+Date.now());
-      const optimistic={id:tempId,bookId:context.bookId,chapter:context.chapter,page:context.page,color,quote,note:'',anchor:selected?.anchor};
+      const optimistic={id:tempId,bookId:context.bookId,chapter:context.chapter,page:targetPage,color,quote,note:'',anchor:selected?.anchor};
       annotations=[optimistic,...annotations.filter(a=>a.id!==tempId)];
       window.getSelection()?.removeAllRanges();setSelectionBarVisible(false);renderHighlights();
     }
@@ -253,7 +263,12 @@
   }
   async function deleteWord(id){if(!own())return;await bridge.api('/api/reader/vocabulary/'+encodeURIComponent(id),{method:'DELETE'});words=words.filter(w=>w.id!==id);renderVocabulary();}
   function openVocabulary(){vocabularyDialog.showModal();loadVocabulary(false,true);}
-  function resizePDF(){const layer=$('#pdfTextLayer'),renderWidth=Number(layer.dataset.renderWidth);if(renderWidth){const width=$('#pdfCanvas')?.clientWidth||$('#pdfLeaf1')?.clientWidth||$('#pdfPageStage')?.clientWidth;if(width)layer.style.transform=`scale(${width/renderWidth})`;}}
+  function resizePDF(){
+    for(const [lid,cid,wid] of [['#pdfTextLayer','#pdfCanvas','#pdfLeaf1'],['#pdfTextLayer2','#pdfCanvas2','#pdfLeaf2']]){
+      const layer=$(lid),renderWidth=Number(layer?.dataset.renderWidth);
+      if(renderWidth){const width=$(cid)?.clientWidth||$(wid)?.clientWidth;if(width)layer.style.transform=`scale(${width/renderWidth})`;}
+    }
+  }
   const resizeObserver=new ResizeObserver(resizePDF);resizeObserver.observe($('#pdfPageStage'));
   function readerChanged(){
     const next=bridge.getContext(),nextKey=key(next);context=next;

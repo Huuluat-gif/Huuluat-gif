@@ -791,13 +791,21 @@
           const w1 = Math.round(vp1.width * fitScale * zoom);
           const w2 = Math.round(vp2.width * fitScale * zoom);
           const r1 = await renderSinglePdfPage(pdfPage1, canvas, Math.min(maxPerPageW * zoom, w1), Math.round(availH * zoom), textLayer, { ...options, fitMode: 'spread' }, epoch, true);
-          const r2 = await renderSinglePdfPage(pdfPage2, options.canvas2, Math.min(maxPerPageW * zoom, w2), Math.round(availH * zoom), null, { ...options, fitMode: 'spread' }, epoch, true);
+          const r2 = await renderSinglePdfPage(pdfPage2, options.canvas2, Math.min(maxPerPageW * zoom, w2), Math.round(availH * zoom), options.textLayer2 || null, { ...options, fitMode: 'spread' }, epoch, true);
           const matchH = Math.min(r1.cssHeight, r2.cssHeight);
           if (matchH > 120) {
+            const w1Final = Math.round(matchH * (canvas.width / Math.max(1, canvas.height)));
+            const w2Final = Math.round(matchH * (options.canvas2.width / Math.max(1, options.canvas2.height)));
             canvas.style.setProperty('height', matchH + 'px', 'important');
-            canvas.style.setProperty('width', Math.round(matchH * (canvas.width / Math.max(1, canvas.height))) + 'px', 'important');
+            canvas.style.setProperty('width', w1Final + 'px', 'important');
             options.canvas2.style.setProperty('height', matchH + 'px', 'important');
-            options.canvas2.style.setProperty('width', Math.round(matchH * (options.canvas2.width / Math.max(1, options.canvas2.height))) + 'px', 'important');
+            options.canvas2.style.setProperty('width', w2Final + 'px', 'important');
+            if (textLayer && Number(textLayer.dataset.renderWidth)) {
+              textLayer.style.transform = `scale(${w1Final / Number(textLayer.dataset.renderWidth)})`;
+            }
+            if (options.textLayer2 && Number(options.textLayer2.dataset.renderWidth)) {
+              options.textLayer2.style.transform = `scale(${w2Final / Number(options.textLayer2.dataset.renderWidth)})`;
+            }
           }
           secondRendered = true;
           combinedText = [r1.text, r2.text].filter(Boolean).join('\n\n');
