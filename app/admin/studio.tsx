@@ -4861,6 +4861,8 @@ function OperationsHealthPanel({ onNavigateBooks }: { onNavigateBooks: () => voi
   const [stats, setStats] = useState<StorageTelemetry | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(true);
+  const [maintBusy, setMaintBusy] = useState(false);
+  const [maintLog, setMaintLog] = useState("");
 
   const loadStats = useCallback(async () => {
     setBusy(true);
@@ -4875,6 +4877,54 @@ function OperationsHealthPanel({ onNavigateBooks }: { onNavigateBooks: () => voi
     }
   }, []);
 
+  const runR2Maintenance = useCallback(async () => {
+    setMaintBusy(true);
+    setErr("");
+    setMaintLog("Đang kiểm tra kho R2…");
+    try {
+      let deletedTotal = 0;
+      let freedMB = 0;
+      for (let i = 0; i < 40; i++) {
+        const res = await request<{ deleted: number; freedMB: number; remainingOrphans: number }>(
+          "/api/admin/storage/maintenance",
+          { method: "POST", body: JSON.stringify({ action: "delete-orphans", limit: 25 }) }
+        );
+        deletedTotal += res.deleted || 0;
+        freedMB += res.freedMB || 0;
+        setMaintLog(`Đang dọn file rác R2: đã xóa ${deletedTotal} tệp (${freedMB.toFixed(1)} MB), còn ${res.remainingOrphans}…`);
+        if (!res.remainingOrphans || res.deleted === 0) break;
+      }
+      let migratedTotal = 0;
+      let failedTotal = 0;
+      let remainingIa = 0;
+      for (let i = 0; i < 90; i++) {
+        const res = await request<{ migrated: number; failed: number; remainingIa: number }>(
+          "/api/admin/storage/maintenance",
+          { method: "POST", body: JSON.stringify({ action: "migrate-standard", limit: 25 }) }
+        );
+        migratedTotal += res.migrated || 0;
+        failedTotal += res.failed || 0;
+        remainingIa = res.remainingIa || 0;
+        setMaintLog(`Đang chuyển sang Standard Free: đã chuyển ${migratedTotal} tệp, còn ${remainingIa}…`);
+        if (!remainingIa || res.migrated === 0) break;
+      }
+      const fin = await request<{
+        totalObjects: number;
+        totalGB: number;
+        orphans: { count: number; gb: number };
+        infrequentAccess: { count: number; gb: number };
+      }>("/api/admin/storage/maintenance");
+      setMaintLog(
+        `✅ Hoàn tất! Đã xóa ${deletedTotal} tệp rác (${freedMB.toFixed(1)} MB) & chuyển ${migratedTotal} tệp sang Standard Free${failedTotal ? ` (${failedTotal} lỗi)` : ""}. Hiện tại: ${fin.totalObjects} tệp (${fin.totalGB} GB), còn ${fin.orphans.count} rác & ${fin.infrequentAccess.count} tệp InfrequentAccess.`
+      );
+      await loadStats();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Bảo trì R2 gặp lỗi.");
+    } finally {
+      setMaintBusy(false);
+    }
+  }, [loadStats]);
+
   useEffect(() => {
     void loadStats();
   }, [loadStats]);
@@ -4888,10 +4938,26 @@ function OperationsHealthPanel({ onNavigateBooks }: { onNavigateBooks: () => voi
             Giám sát dung lượng R2, chi phí ước tính, tỷ lệ ảnh bìa, bản quyền và tệp cần đồng bộ theo thời gian thực.
           </p>
         </div>
-        <button type="button" className={styles.secondary} onClick={() => void loadStats()} disabled={busy}>
-          <RefreshCw size={14} className={busy ? styles.spin : ""} /> Làm mới
-        </button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button
+            id="r2MaintainBtn"
+            type="button"
+            className={styles.primary}
+            onClick={() => void runR2Maintenance()}
+            disabled={maintBusy}
+          >
+            {maintBusy ? "Đang tối ưu R2…" : "Dọn rác & Chuyển Standard Free"}
+          </button>
+          <button type="button" className={styles.secondary} onClick={() => void loadStats()} disabled={busy || maintBusy}>
+            <RefreshCw size={14} className={busy ? styles.spin : ""} /> Làm mới
+          </button>
+        </div>
       </div>
+      {maintLog && (
+        <p id="r2MaintainLog" style={{ margin: "0 0 12px", padding: "10px 12px", borderRadius: 10, background: "rgba(34,120,76,.1)", fontSize: 13 }}>
+          {maintLog}
+        </p>
+      )}
       {err && <p className={styles.error}>{err}</p>}
       {stats && (
         <>
