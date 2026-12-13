@@ -2937,13 +2937,17 @@ body.is-scrolling .lm3d-svg{
   .rs-tabs button.on{background:var(--green);color:#fff}
   .rs-tabs button[hidden]{display:none}
   .rs-pane[hidden]{display:none}
-  .rs-pane .reader-toolbar{display:flex!important;flex-direction:column;align-items:stretch;gap:12px;padding:0!important;max-width:none!important;width:100%}
+  .rs-pane .reader-toolbar{display:flex!important;flex-direction:column;flex-wrap:wrap!important;overflow:visible!important;align-items:stretch;gap:12px;padding:0!important;max-width:none!important;width:100%}
   .rs-pane .reader-toolbar-left,.rs-pane .reader-toolbar-right{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}
+  .rs-pane .reader-toolbar .paper-tones{display:flex!important;gap:10px;flex-wrap:wrap;justify-content:center;width:100%}
   .rs-pane .reader-toc-wrap,.rs-pane .reader-toc-btn,.rs-pane .reader-style-btn{width:100%;max-width:none;justify-content:center}
   .rs-pane .reader-layout-pills{display:flex;gap:6px;width:100%}
   .rs-pane .reader-layout-pills button{flex:1}
-  .rs-pane .paper-tones{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:100%}
-  .rs-pane #pdfSmartBar,.rs-pane .pdf-smart-bar{display:flex!important;flex-wrap:wrap;justify-content:flex-start;gap:7px;padding:0;background:none;border:0}
+  .rs-pane #pdfSmartBar,.rs-pane .pdf-smart-bar{display:flex!important;flex-wrap:wrap!important;overflow:visible!important;justify-content:flex-start!important;align-items:center;gap:8px!important;padding:2px 0!important;background:none;border:0}
+  .rs-pane .pdf-smart-bar .pdf-fit-group{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+  .rs-pane .pdf-smart-bar .pdf-fit-group .pdf-smart-btn{flex:1;justify-content:center}
+  .rs-pane .pdf-smart-bar .pdf-smart-btn{min-height:34px!important;padding:6px 10px!important;font-size:11px!important}
+  [data-theme="dark"] .reader .empty h3{color:var(--ink)!important}
   .rs-pane .reader-tool-ribbon,.rs-pane .reader-tool-ribbon[hidden]{display:grid!important;grid-template-columns:repeat(3,1fr);gap:8px;padding:0;margin:0;background:none;border:0;overflow:visible}
   .rs-pane .reader-tool-ribbon button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:58px;padding:8px 4px;border-radius:12px;font-size:11px;font-weight:600;white-space:normal;text-align:center}
   .rs-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}

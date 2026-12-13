@@ -17,11 +17,35 @@ export async function proxyPreviewGet(request: Request): Promise<Response> {
   const range = request.headers.get('range');
   if (range) fwdHeaders.set('Range', range);
 
+  // Follow 302 redirects (e.g. /api/assets/:id -> media.lowflibray.com) server-side so
+  // PDFs and media stream same-origin on *.workers.dev preview domains without CORS errors.
   const upstream = await fetch(target.toString(), {
     method: 'GET',
     headers: fwdHeaders,
-    redirect: 'manual',
+    redirect: 'follow',
   });
+
+  // For book detail JSON on preview, omit cross-origin signedPdfUrl so PDF.js fetches
+  // same-origin /api/assets/:id directly without a cross-origin CORS failure first.
+  const ct = upstream.headers.get('content-type') || '';
+  if (incoming.pathname.startsWith('/api/books/') && ct.includes('application/json') && upstream.ok) {
+    try {
+      const data = (await upstream.json()) as Record<string, unknown>;
+      if (data && typeof data === 'object' && 'signedPdfUrl' in data) {
+        delete data.signedPdfUrl;
+      }
+      return new Response(JSON.stringify(data), {
+        status: upstream.status,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Lowf-Preview-Proxy': '1',
+        },
+      });
+    } catch {
+      // Fall through to raw response
+    }
+  }
 
   const outHeaders = new Headers();
   for (const key of [
@@ -29,7 +53,6 @@ export async function proxyPreviewGet(request: Request): Promise<Response> {
     'content-length',
     'content-range',
     'accept-ranges',
-    'location',
     'etag',
     'last-modified',
     'cache-control',
