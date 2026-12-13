@@ -824,8 +824,8 @@
       const treeBtn = document.createElement('button');
       treeBtn.type = 'button';
       treeBtn.className = 'xmas-hotspot-tree';
-      treeBtn.title = 'Bấm vào Cây Thông để phát / tắt nhạc Giáng Sinh';
-      treeBtn.setAttribute('aria-label', 'Bấm vào Cây Thông để phát nhạc Giáng Sinh');
+      treeBtn.title = 'Bấm vào Ông Già Noel & Người Tuyết 3D để phát / tắt nhạc Giáng Sinh';
+      treeBtn.setAttribute('aria-label', 'Bấm vào Ông Già Noel và Người Tuyết 3D để phát nhạc Giáng Sinh');
       treeBtn.addEventListener('click', toggleTreeMusic);
       hero.appendChild(treeBtn);
 
@@ -928,6 +928,296 @@
     scrollPauseUntil = performance.now() + 130;
   }, { passive: true });
 
+  function drawHeroSparkleStar(ctx, x, y, r, color, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const ang = (i * Math.PI) / 4;
+      const rad = i % 2 === 0 ? r : r * 0.34;
+      const px = x + Math.cos(ang) * rad;
+      const py = y + Math.sin(ang) * rad;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawHeroSantaAndSnowman(ctx, cx, baseY, sc, t, tilt, light) {
+    ctx.save();
+    ctx.translate(cx, baseY);
+    ctx.scale(sc, sc);
+
+    const bobSanta = Math.sin(t * 2.1) * 2.2;
+    const bobSnow = Math.sin(t * 2.4 + 1.1) * 1.8;
+    const pxBack = tilt * -5;
+    const pxMid = tilt * 4;
+    const pxFore = tilt * 9;
+
+    // 1. Soft snowy winter hill base & contact shadows
+    ctx.save();
+    ctx.translate(pxBack, 0);
+    const hillGrad = ctx.createRadialGradient(0, -14, 18, 0, 12, 128);
+    hillGrad.addColorStop(0, light ? 'rgba(255,255,255,0.96)' : 'rgba(226,240,255,0.24)');
+    hillGrad.addColorStop(0.65, light ? 'rgba(222,233,245,0.68)' : 'rgba(155,192,228,0.11)');
+    hillGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = hillGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 122, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = light ? 'rgba(42,56,74,0.16)' : 'rgba(0,0,0,0.42)';
+    ctx.beginPath(); ctx.ellipse(-34, 4, 34, 9, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(42, 6, 30, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // 2. Warm golden winter lantern aura
+    const flicker = 0.88 + 0.12 * Math.sin(t * 6.5) * Math.cos(t * 3.1);
+    const halo = ctx.createRadialGradient(pxMid + 2, -96 + bobSanta, 4, pxMid + 2, -96 + bobSanta, 116);
+    halo.addColorStop(0, `rgba(255, 224, 138, ${0.42 * flicker})`);
+    halo.addColorStop(0.45, `rgba(242, 178, 78, ${0.16 * flicker})`);
+    halo.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(pxMid + 2, -96 + bobSanta, 116, 0, Math.PI * 2); ctx.fill();
+
+    // 3. 3D Volumetric Santa Claus
+    ctx.save();
+    ctx.translate(-34 + pxMid, bobSanta);
+    ctx.fillStyle = '#1b1d20';
+    ctx.beginPath(); ctx.ellipse(-13, 0, 11, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(13, 0, 11, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+
+    const coatG = ctx.createRadialGradient(-10, -56, 6, 0, -48, 48);
+    coatG.addColorStop(0, '#ef4747');
+    coatG.addColorStop(0.55, '#b91c2b');
+    coatG.addColorStop(1, '#680c17');
+    ctx.fillStyle = coatG;
+    ctx.beginPath();
+    ctx.moveTo(-32, -8);
+    ctx.bezierCurveTo(-36, -54, -22, -86, 0, -88);
+    ctx.bezierCurveTo(24, -86, 36, -54, 32, -8);
+    ctx.closePath();
+    ctx.fill();
+
+    const furG = ctx.createLinearGradient(0, -16, 0, -2);
+    furG.addColorStop(0, '#ffffff');
+    furG.addColorStop(1, '#d8e2ec');
+    ctx.fillStyle = furG;
+    ctx.beginPath(); ctx.roundRect(-34, -15, 68, 13, 7); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(-5, -76, 10, 62, 5); ctx.fill();
+
+    ctx.fillStyle = '#201a17';
+    ctx.beginPath(); ctx.roundRect(-32, -46, 64, 11, 4); ctx.fill();
+    const goldG = ctx.createLinearGradient(-8, -48, 8, -33);
+    goldG.addColorStop(0, '#fff2b2');
+    goldG.addColorStop(0.5, '#e2b24c');
+    goldG.addColorStop(1, '#9c6e1c');
+    ctx.strokeStyle = goldG;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.roundRect(-8, -47, 16, 13, 3); ctx.stroke();
+
+    // Waving left arm
+    ctx.save();
+    ctx.translate(-26, -70);
+    ctx.rotate(-0.55 + Math.sin(t * 2.8) * 0.18);
+    ctx.fillStyle = '#b91c2b';
+    ctx.beginPath(); ctx.roundRect(-24, -7, 26, 14, 7); ctx.fill();
+    ctx.fillStyle = '#f4f7fb';
+    ctx.beginPath(); ctx.roundRect(-27, -8, 8, 16, 4); ctx.fill();
+    ctx.fillStyle = '#275a3e';
+    ctx.beginPath(); ctx.arc(-30, 0, 7.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // Right arm holding glowing lantern
+    ctx.save();
+    ctx.translate(25, -68);
+    ctx.rotate(0.12 + Math.sin(t * 2.1) * 0.05);
+    ctx.fillStyle = '#c42130';
+    ctx.beginPath(); ctx.roundRect(0, -6, 22, 13, 6); ctx.fill();
+    ctx.fillStyle = '#f4f7fb';
+    ctx.beginPath(); ctx.roundRect(17, -7, 7, 15, 4); ctx.fill();
+    ctx.fillStyle = '#275a3e';
+    ctx.beginPath(); ctx.arc(26, 0, 7, 0, Math.PI * 2); ctx.fill();
+
+    ctx.save();
+    ctx.translate(27, 4);
+    ctx.rotate(Math.sin(t * 2.6) * 0.12);
+    ctx.strokeStyle = '#d9ac50'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 10); ctx.stroke();
+    const lGlow = ctx.createRadialGradient(0, 21, 2, 0, 21, 26);
+    lGlow.addColorStop(0, `rgba(255,244,185,${0.95 * flicker})`);
+    lGlow.addColorStop(0.5, `rgba(255,190,82,${0.4 * flicker})`);
+    lGlow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = lGlow;
+    ctx.beginPath(); ctx.arc(0, 21, 26, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#3b2b18';
+    ctx.beginPath(); ctx.moveTo(-8, 12); ctx.lineTo(0, 7); ctx.lineTo(8, 12); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff3b8';
+    ctx.beginPath(); ctx.roundRect(-6.5, 12, 13, 16, 3); ctx.fill();
+    ctx.strokeStyle = '#6c4d24'; ctx.lineWidth = 1.6;
+    ctx.strokeRect(-6.5, 12, 13, 16);
+    ctx.fillStyle = '#3b2b18';
+    ctx.beginPath(); ctx.roundRect(-8, 28, 16, 4, 2); ctx.fill();
+    ctx.restore();
+    ctx.restore();
+
+    // Head, rosy cheeks, beard, hat
+    const faceG = ctx.createRadialGradient(-4, -104, 3, 0, -100, 22);
+    faceG.addColorStop(0, '#ffe3cb');
+    faceG.addColorStop(0.7, '#f2bfa0');
+    faceG.addColorStop(1, '#cf9170');
+    ctx.fillStyle = faceG;
+    ctx.beginPath(); ctx.arc(0, -100, 20, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = 'rgba(235, 108, 112, 0.36)';
+    ctx.beginPath(); ctx.ellipse(-9, -98, 4.5, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(9, -98, 4.5, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1f2328';
+    ctx.beginPath(); ctx.arc(-6.5, -103, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(6.5, -103, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(-7.2, -103.8, 0.8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(5.8, -103.8, 0.8, 0, Math.PI * 2); ctx.fill();
+
+    const beardG = ctx.createRadialGradient(-3, -84, 4, 0, -80, 28);
+    beardG.addColorStop(0, '#ffffff');
+    beardG.addColorStop(0.7, '#edf2f8');
+    beardG.addColorStop(1, '#c8d4e3');
+    ctx.fillStyle = beardG;
+    ctx.beginPath();
+    ctx.moveTo(-20, -96);
+    ctx.bezierCurveTo(-24, -74, -12, -62, 0, -60);
+    ctx.bezierCurveTo(12, -62, 24, -74, 20, -96);
+    ctx.quadraticCurveTo(0, -88, -20, -96);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.ellipse(-7, -92, 8.5, 4.2, -0.18, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(7, -92, 8.5, 4.2, 0.18, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e58e7c';
+    ctx.beginPath(); ctx.arc(0, -96, 3.8, 0, Math.PI * 2); ctx.fill();
+
+    const hatG = ctx.createLinearGradient(-16, -138, 18, -112);
+    hatG.addColorStop(0, '#ef4747');
+    hatG.addColorStop(1, '#991522');
+    ctx.fillStyle = hatG;
+    ctx.beginPath();
+    ctx.moveTo(-21, -112);
+    ctx.quadraticCurveTo(-8, -145, 16, -136);
+    ctx.quadraticCurveTo(26, -132, 24, -118);
+    ctx.quadraticCurveTo(12, -122, 18, -112);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#f8fbff';
+    ctx.beginPath(); ctx.roundRect(-23, -118, 46, 11, 6); ctx.fill();
+    const pomG = ctx.createRadialGradient(23, -119, 1, 25, -117, 7);
+    pomG.addColorStop(0, '#fff');
+    pomG.addColorStop(1, '#cfd9e6');
+    ctx.fillStyle = pomG;
+    ctx.beginPath(); ctx.arc(25, -117, 6.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // 4. 3D Porcelain Snowman
+    ctx.save();
+    ctx.translate(42 + pxMid, bobSnow);
+    const snowSphere = (x, y, r) => {
+      const g = ctx.createRadialGradient(x - r * 0.36, y - r * 0.25, r * 0.12, x, y, r);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.55, '#eef5fc');
+      g.addColorStop(0.85, '#cde0f2');
+      g.addColorStop(1, '#9fb9d4');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      const bounce = ctx.createRadialGradient(x - r * 0.8, y, 2, x - r * 0.6, y, r * 0.9);
+      bounce.addColorStop(0, `rgba(255, 218, 128, ${0.34 * flicker})`);
+      bounce.addColorStop(1, 'rgba(255, 218, 128, 0)');
+      ctx.fillStyle = bounce;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    };
+    snowSphere(0, -24, 27);
+    snowSphere(0, -60, 21);
+    snowSphere(0, -90, 15.5);
+
+    ctx.fillStyle = '#252a30';
+    ctx.beginPath(); ctx.arc(0, -64, 2.3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -54, 2.3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -34, 2.4, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#b91c2b';
+    ctx.beginPath(); ctx.roundRect(-17, -79, 34, 9, 4.5); ctx.fill();
+    ctx.fillStyle = '#e8c166';
+    ctx.fillRect(-10, -79, 3.5, 9);
+    ctx.fillRect(5, -79, 3.5, 9);
+    ctx.save();
+    ctx.translate(10, -74);
+    ctx.rotate(0.18 + Math.sin(t * 3.4) * 0.14);
+    ctx.fillStyle = '#b91c2b';
+    ctx.beginPath(); ctx.roundRect(-3, 0, 9, 24, 4); ctx.fill();
+    ctx.fillStyle = '#e8c166';
+    ctx.fillRect(-3, 15, 9, 3.5);
+    ctx.restore();
+
+    ctx.strokeStyle = '#5c3c24'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-19, -62); ctx.lineTo(-34, -74); ctx.lineTo(-39, -79); ctx.moveTo(-34, -74); ctx.lineTo(-40, -71); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(19, -62); ctx.lineTo(35, -72 + Math.sin(t * 2.4) * 2); ctx.lineTo(40, -77); ctx.stroke();
+
+    ctx.fillStyle = '#1e2227';
+    ctx.beginPath(); ctx.arc(-5, -93, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(5, -93, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(235,120,126,0.34)';
+    ctx.beginPath(); ctx.ellipse(-8.5, -89, 3.2, 2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(8.5, -89, 3.2, 2, 0, 0, Math.PI * 2); ctx.fill();
+    const noseG = ctx.createLinearGradient(0, -90, 14, -87);
+    noseG.addColorStop(0, '#ff9838');
+    noseG.addColorStop(1, '#d95716');
+    ctx.fillStyle = noseG;
+    ctx.beginPath(); ctx.moveTo(0, -91.5); ctx.lineTo(14, -88.5); ctx.lineTo(0, -86.5); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#252a30';
+    [-5, -2.5, 0, 2.5, 5].forEach((dx, i) => {
+      ctx.beginPath(); ctx.arc(dx, -84 + Math.abs(i - 2) * -0.9, 1.1, 0, Math.PI * 2); ctx.fill();
+    });
+
+    ctx.save();
+    ctx.translate(0, -104);
+    ctx.rotate(-0.08);
+    const topHatG = ctx.createLinearGradient(-13, -24, 13, 0);
+    topHatG.addColorStop(0, '#3e4652');
+    topHatG.addColorStop(0.5, '#1d2229');
+    topHatG.addColorStop(1, '#101318');
+    ctx.fillStyle = topHatG;
+    ctx.beginPath(); ctx.ellipse(0, 0, 20, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(-12, -23, 24, 23, 4); ctx.fill();
+    ctx.fillStyle = '#c82433';
+    ctx.fillRect(-12, -6, 24, 4.5);
+    ctx.fillStyle = '#2d7a47';
+    ctx.beginPath(); ctx.ellipse(8, -6, 5, 2.5, -0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ff4d5a';
+    ctx.beginPath(); ctx.arc(10, -5, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.restore();
+
+    // 5. Foreground 3D Gift Boxes (parallax layer)
+    ctx.save();
+    ctx.translate(pxFore, 0);
+    ctx.fillStyle = '#b91c2b';
+    ctx.beginPath(); ctx.roundRect(-78, -22, 24, 22, 4); ctx.fill();
+    ctx.fillStyle = '#e8c166';
+    ctx.fillRect(-68, -22, 4, 22); ctx.fillRect(-78, -13, 24, 4);
+    ctx.fillStyle = '#245c3e';
+    ctx.beginPath(); ctx.roundRect(0, -17, 20, 17, 3.5); ctx.fill();
+    ctx.fillStyle = '#f2cf78';
+    ctx.fillRect(8.5, -17, 3, 17); ctx.fillRect(0, -10, 20, 3);
+    ctx.restore();
+
+    // Twinkling winter stars
+    drawHeroSparkleStar(ctx, -68 + pxBack, -134, 5.5, '#ffeaa7', 0.55 + 0.4 * Math.sin(t * 2.7));
+    drawHeroSparkleStar(ctx, 64 + pxBack, -138, 4.8, '#ffffff', 0.5 + 0.45 * Math.cos(t * 2.2));
+    drawHeroSparkleStar(ctx, 4 + pxMid, -150, 6.2, '#f8d47c', 0.45 + 0.45 * Math.sin(t * 3.1 + 1));
+
+    ctx.restore();
+  }
+
   function loop(now) {
     if (!isChristmasActive()) { st.raf = 0; return; }
     st.raf = requestAnimationFrame(loop);
@@ -981,8 +1271,8 @@
         drawSantaAndReindeer(ctx, 0, 0, t, light);
         ctx.restore();
 
-        const treeScale = hw < 520 ? 0.58 : Math.min(0.86, Math.max(0.68, hh / 410));
-        drawRealisticChristmasTree(ctx, hw - (hw < 520 ? 64 : 92), hh - 18, treeScale, t, tiltX, light);
+        const duoScale = hw < 520 ? 0.62 : Math.min(1.04, Math.max(0.78, hh / 345));
+        drawHeroSantaAndSnowman(ctx, hw - (hw < 520 ? 74 : 106), hh - 18, duoScale, t, tiltX, light);
 
         for (let i = st.sparkles.length - 1; i >= 0; i--) {
           const sp = st.sparkles[i];

@@ -91,7 +91,7 @@ let xmas3dLoading=null;
 function syncChristmas3D(){
  if(document.documentElement.dataset.season!=='christmas'){if(window.LowfChristmas3D&&window.LowfChristmas3D.sync)window.LowfChristmas3D.sync();return;}
  if(window.LowfChristmas3D){if(window.LowfChristmas3D.sync)window.LowfChristmas3D.sync();return;}
- if(!xmas3dLoading){xmas3dLoading=new Promise(res=>{const s=document.createElement('script');s.src='/christmas-3d.js?v=20261210q';s.async=true;s.onload=()=>{if(window.LowfChristmas3D&&window.LowfChristmas3D.sync)window.LowfChristmas3D.sync();res()};s.onerror=res;document.head.appendChild(s);});}
+ if(!xmas3dLoading){xmas3dLoading=new Promise(res=>{const s=document.createElement('script');s.src='/christmas-3d.js?v=20261213j';s.async=true;s.onload=()=>{if(window.LowfChristmas3D&&window.LowfChristmas3D.sync)window.LowfChristmas3D.sync();res()};s.onerror=res;document.head.appendChild(s);});}
 }
 const AVATAR_PRESETS=[
  {id:'cat',name:'Mèo đọc sách',bg:'#f7e4d4',accent:'#b85d38',emoji:'🐱'},
