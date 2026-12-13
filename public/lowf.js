@@ -333,7 +333,7 @@ function initMobileReaderChrome(){
   const sc=$('#readerScroll');if(!sc)return;
   sc.addEventListener('click',e=>{
     if(!isMobileReader()||readerSheetOpen||!$('#reader').open)return;
-    if(e.target.closest('button,a,input,select,textarea,mark,.reader-ink.drawing-enabled,[data-reader-panel]'))return;
+    if(e.target.closest('button,a,input,select,textarea,mark,.reader-selection-bar,.reader-ink.drawing-enabled,[data-reader-panel]'))return;
     if(String(window.getSelection?.()||'').length)return;
     const r=sc.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
     if(x>0.25&&x<0.75&&y>0.15&&y<0.85)setReaderZen(!readerZen);
@@ -1986,8 +1986,8 @@ function ensureReaderTools(){
   if(window.LowfReaderTools)return Promise.resolve();
   if(_readerToolsPromise)return _readerToolsPromise;
   const loadScript=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error('Chưa tải được công cụ đọc sách. Hãy kiểm tra mạng và thử lại.'));document.head.appendChild(s)});
-  if(!document.querySelector('link[data-reader-css]')){const l=document.createElement('link');l.rel='stylesheet';l.href='/reader-tools.css?v=20261213c';l.dataset.readerCss='1';document.head.appendChild(l)}
-  _readerToolsPromise=loadScript('/reader-speech.js?v=20261211d').then(()=>loadScript('/reader-tools.js?v=20261211d')).catch(err=>{_readerToolsPromise=null;throw err});
+  if(!document.querySelector('link[data-reader-css]')){const l=document.createElement('link');l.rel='stylesheet';l.href='/reader-tools.css?v=20261213d';l.dataset.readerCss='1';document.head.appendChild(l)}
+  _readerToolsPromise=loadScript('/reader-speech.js?v=20261211d').then(()=>loadScript('/reader-tools.js?v=20261213f')).catch(err=>{_readerToolsPromise=null;throw err});
   return _readerToolsPromise;
 }
 async function openVocabularyLazy(){await ensureReaderTools();window.LowfReaderTools?.openVocabulary()}
@@ -2170,12 +2170,14 @@ async function openLocalPDF(id){
 async function renderPDF(turnDir=0){
  const r=state.reader;if(!r||state.pdfBusy)return;state.pdfBusy=true;r.ready=false;window.LowfSpeech?.onPageLoading?.();window.dispatchEvent(new Event('lowf:readerloading'));
  const firstOpen=!r.pages||r.pages<=1;
- if(firstOpen){$('#readerTextStage').hidden=false;$('#pdfPageStage').hidden=true;$('#pdfTextLayer').replaceChildren();$('#readerBody').hidden=false;$('#readerBody').innerHTML='<p class="notice">Đang mở và tự động tối ưu trang sách vừa khung…</p>';$('#pdfCanvas').hidden=true;}
+ if(firstOpen){$('#readerTextStage').hidden=false;$('#pdfPageStage').hidden=true;$('#pdfTextLayer').replaceChildren();$('#pdfTextLayer2')?.replaceChildren();$('#readerBody').hidden=false;$('#readerBody').innerHTML='<p class="notice">Đang mở và tự động tối ưu trang sách vừa khung…</p>';$('#pdfCanvas').hidden=true;}
  $$('[data-action="prev-page"],[data-action="next-page"]').forEach(e=>e.disabled=true);
  try{
   const rp=readerPrefs();
   renderPdfSmartBar();
-  const opts={enhanceScan:rp.scanBlend,trimMargins:rp.pdfTrim,fitMode:rp.pdfFit,zoom:rp.pdfZoom,canvas2:$('#pdfCanvas2'),directUrl:r.directPdfUrl||'',onCanvasReady:()=>{if(state.reader===r&&!r.pdfReflow){$('#readerTextStage').hidden=true;$('#pdfPageStage').hidden=false;$('#readerBody').hidden=true;$('#pdfCanvas').hidden=false;}}};
+  let tl2=$('#pdfTextLayer2');if(!tl2&&$('#pdfLeaf2')){tl2=document.createElement('div');tl2.id='pdfTextLayer2';tl2.className='pdf-text-layer';$('#pdfLeaf2').append(tl2);}
+  const mobileZenPdf=isMobileReader()&&readerZen;
+  const opts={enhanceScan:rp.scanBlend,trimMargins:mobileZenPdf?true:rp.pdfTrim,fitMode:mobileZenPdf?'width':rp.pdfFit,zoom:rp.pdfZoom,canvas2:$('#pdfCanvas2'),textLayer2:tl2,directUrl:r.directPdfUrl||'',onCanvasReady:()=>{if(state.reader===r&&!r.pdfReflow){$('#readerTextStage').hidden=true;$('#pdfPageStage').hidden=false;$('#readerBody').hidden=true;$('#pdfCanvas').hidden=false;}}};
   const result=r.type==='remote'?await BookMedia.renderRemotePDF(r.id,r.title,$('#pdfCanvas'),r.page,$('#pdfTextLayer'),opts):await BookMedia.renderPDF(r.id,$('#pdfCanvas'),r.page,$('#pdfTextLayer'),opts);
   if(state.reader!==r)return;
   r.page=result.page;r.pageEnd=result.pageEnd||result.page;r.pageStep=result.pageStep||1;r.pages=result.pages;r.pdfText=result.text||'';r.pdfParagraphs=result.paragraphs||[];r.isScan=!!result.isScan;

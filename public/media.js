@@ -636,8 +636,8 @@
     const vw = window.innerWidth;
     const isMobile = vw < 768;
     const isTablet = vw >= 768 && vw < 1180;
-    const padX = isMobile ? 12 : isTablet ? (zen ? 24 : 44) : (zen ? 44 : 112);
-    const padY = isMobile ? 14 : isTablet ? (zen ? 24 : 34) : (zen ? 40 : 52);
+    const padX = isMobile ? (zen ? 0 : 12) : isTablet ? (zen ? 24 : 44) : (zen ? 44 : 112);
+    const padY = isMobile ? (zen ? 0 : 14) : isTablet ? (zen ? 24 : 34) : (zen ? 40 : 52);
     const rawW = scroller && scroller.clientWidth > 120 ? scroller.clientWidth : vw;
     const rawH = scroller && scroller.clientHeight > 120 ? scroller.clientHeight : Math.max(360, window.innerHeight - (zen ? 56 : isMobile ? 185 : 215));
     return { availW: Math.max(260, rawW - padX), availH: Math.max(300, rawH - padY) };
@@ -680,7 +680,7 @@
       text = paragraphs.join('\n\n').trim();
       if (textLayer) {
         textLayer.replaceChildren();
-        if (text.length >= 28 && !isSpread) {
+        if (text.length >= 28) {
           const detached = document.createElement('div');
           const cssViewport = pdfPage.getViewport({ scale: targetW / baseViewport.width });
           detached.style.setProperty('--scale-factor', String(cssViewport.scale));
@@ -716,6 +716,9 @@
     canvas.style.setProperty('width', finalW + 'px', 'important');
     canvas.style.setProperty('height', finalH + 'px', 'important');
     canvas.style.setProperty('max-width', 'none', 'important');
+    if (textLayer && Number(textLayer.dataset.renderWidth)) {
+      textLayer.style.transform = `scale(${finalW / Number(textLayer.dataset.renderWidth)})`;
+    }
     return { text, paragraphs, isScan, trimmed, cssWidth: finalW, cssHeight: finalH };
   }
   async function loadPdfCache(id, repairLevel = 0) {
@@ -791,13 +794,21 @@
           const w1 = Math.round(vp1.width * fitScale * zoom);
           const w2 = Math.round(vp2.width * fitScale * zoom);
           const r1 = await renderSinglePdfPage(pdfPage1, canvas, Math.min(maxPerPageW * zoom, w1), Math.round(availH * zoom), textLayer, { ...options, fitMode: 'spread' }, epoch, true);
-          const r2 = await renderSinglePdfPage(pdfPage2, options.canvas2, Math.min(maxPerPageW * zoom, w2), Math.round(availH * zoom), null, { ...options, fitMode: 'spread' }, epoch, true);
+          const r2 = await renderSinglePdfPage(pdfPage2, options.canvas2, Math.min(maxPerPageW * zoom, w2), Math.round(availH * zoom), options.textLayer2 || null, { ...options, fitMode: 'spread' }, epoch, true);
           const matchH = Math.min(r1.cssHeight, r2.cssHeight);
           if (matchH > 120) {
+            const w1Final = Math.round(matchH * (canvas.width / Math.max(1, canvas.height)));
+            const w2Final = Math.round(matchH * (options.canvas2.width / Math.max(1, options.canvas2.height)));
             canvas.style.setProperty('height', matchH + 'px', 'important');
-            canvas.style.setProperty('width', Math.round(matchH * (canvas.width / Math.max(1, canvas.height))) + 'px', 'important');
+            canvas.style.setProperty('width', w1Final + 'px', 'important');
             options.canvas2.style.setProperty('height', matchH + 'px', 'important');
-            options.canvas2.style.setProperty('width', Math.round(matchH * (options.canvas2.width / Math.max(1, options.canvas2.height))) + 'px', 'important');
+            options.canvas2.style.setProperty('width', w2Final + 'px', 'important');
+            if (textLayer && Number(textLayer.dataset.renderWidth)) {
+              textLayer.style.transform = `scale(${w1Final / Number(textLayer.dataset.renderWidth)})`;
+            }
+            if (options.textLayer2 && Number(options.textLayer2.dataset.renderWidth)) {
+              options.textLayer2.style.transform = `scale(${w2Final / Number(options.textLayer2.dataset.renderWidth)})`;
+            }
           }
           secondRendered = true;
           combinedText = [r1.text, r2.text].filter(Boolean).join('\n\n');
