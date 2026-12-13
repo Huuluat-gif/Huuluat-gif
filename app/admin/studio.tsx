@@ -1782,6 +1782,18 @@ export default function AdminStudio({environment='production'}:{environment?:'pr
                           }
                         }}
                       />
+                      <PublicDomainImportPanel
+                        onSynced={(synced) => {
+                          if (synced.length) {
+                            setContent((prev) => {
+                              const map = new Map<string, RecordItem>();
+                              for (const item of prev.books) map.set(item.id, item);
+                              for (const item of synced) map.set(item.id, item);
+                              return { ...prev, books: Array.from(map.values()) };
+                            });
+                          }
+                        }}
+                      />
                       <BulkPdfImporter
                         userId={user.id}
                         onDone={(created) => {
@@ -4899,6 +4911,205 @@ function LocalLibrarySyncPanel({
             </div>
             <p style={{ marginTop: 6, fontSize: 12, fontWeight: 600 }}>
               Tiến độ: {stats.done}/{stats.total} thành công · Đã có sẵn: {stats.skipped} · Lỗi: {stats.failed} · Blob: {stats.blobMb} MB
+            </p>
+          </div>
+        )}
+        {progress && <p style={{ marginTop: 6, fontSize: 12.5 }}>{progress}</p>}
+        {errors.length > 0 && (
+          <p className={styles.error} style={{ marginTop: 6, fontSize: 11.5 }}>
+            Chi tiết lỗi ({errors.length}): {errors.slice(0, 4).join(" · ")}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PublicDomainImportPanel({ onSynced }: { onSynced: (items: RecordItem[]) => void }) {
+  const [sourceUrl, setSourceUrl] = useState("http://127.0.0.1:4322");
+  const [status, setStatus] = useState<"idle" | "running" | "paused" | "done">("idle");
+  const [progress, setProgress] = useState("");
+  const [stats, setStats] = useState({ done: 0, total: 0, skipped: 0, failed: 0, r2Mb: 0 });
+  const [errors, setErrors] = useState<string[]>([]);
+  const stopRef = useRef(false);
+  const autoStartedRef = useRef(false);
+
+  async function startImport() {
+    if (status === "running") return;
+    stopRef.current = false;
+    setStatus("running");
+    setErrors([]);
+    setProgress("Đang kiểm tra danh sách sách Public Domain CC0 trên máy và kho hiện có…");
+    try {
+      const base = sourceUrl.replace(/\/+$/, "");
+      const [listRes, existRes] = await Promise.all([
+        fetch(`${base}/api/se/list`, { cache: "no-store" }),
+        request<{ existingIds: string[] }>("/api/admin/content/books/import-r2"),
+      ]);
+      if (!listRes.ok) throw new Error(`Chưa kết nối được ${base} (HTTP ${listRes.status})`);
+      const listJson = (await listRes.json()) as { count: number; ids: string[] };
+      const existingSet = new Set(existRes.existingIds || []);
+      const allIds = Array.isArray(listJson.ids) ? listJson.ids : [];
+      const queue = allIds.filter((id) => !existingSet.has(id));
+      const skippedCount = allIds.length - queue.length;
+
+      if (!queue.length) {
+        setStats({ done: 0, total: allIds.length, skipped: skippedCount, failed: 0, r2Mb: 0 });
+        setStatus("done");
+        setProgress(`✨ Toàn bộ ${allIds.length} cuốn Public Domain CC0 sẵn sàng đã nằm trên Cloudflare R2!`);
+        return;
+      }
+
+      let cursor = 0;
+      let doneCount = 0;
+      let failCount = 0;
+      let totalBytes = 0;
+      const failedList: string[] = [];
+      const syncedBuf: RecordItem[] = [];
+      setStats({ done: 0, total: queue.length, skipped: skippedCount, failed: 0, r2Mb: 0 });
+
+      const workerCount = 6;
+      const workers = Array.from({ length: workerCount }, async () => {
+        while (!stopRef.current) {
+          const idx = cursor++;
+          if (idx >= queue.length) break;
+          const id = queue[idx];
+          try {
+            const [mRes, cRes, imgRes] = await Promise.all([
+              fetch(`${base}/api/se/book/${encodeURIComponent(id)}/meta`, { cache: "no-store" }),
+              fetch(`${base}/api/se/book/${encodeURIComponent(id)}/chapters`, { cache: "no-store" }),
+              fetch(`${base}/api/se/book/${encodeURIComponent(id)}/cover`, { cache: "no-store" }),
+            ]);
+            if (!mRes.ok || !cRes.ok || !imgRes.ok) {
+              throw new Error(`Thiếu file cục bộ (${mRes.status}/${cRes.status}/${imgRes.status})`);
+            }
+            const [metaText, chapBlob, covBlob] = await Promise.all([mRes.text(), cRes.blob(), imgRes.blob()]);
+            const fd = new FormData();
+            fd.append("meta", metaText);
+            fd.append("chapters", new File([chapBlob], `${id}.json`, { type: "application/json" }));
+            fd.append("cover", new File([covBlob], `${id}.jpg`, { type: "image/jpeg" }));
+            fd.append("skipIfExists", "1");
+            if ((idx + 1) % 100 === 0 || idx === queue.length - 1) {
+              fd.append("invalidate", "1");
+            }
+            const upRes = await fetch("/api/admin/content/books/import-r2", {
+              method: "POST",
+              credentials: "same-origin",
+              body: fd,
+            });
+            const upData = (await upRes.json().catch(() => ({}))) as {
+              saved?: RecordItem;
+              skipped?: boolean;
+              chaptersBytes?: number;
+              coverBytes?: number;
+              error?: string;
+            };
+            if (!upRes.ok) throw new Error(upData.error || `HTTP ${upRes.status}`);
+            doneCount += 1;
+            totalBytes += (upData.chaptersBytes || chapBlob.size) + (upData.coverBytes || covBlob.size);
+            if (upData.saved) syncedBuf.push(upData.saved);
+          } catch (e) {
+            failCount += 1;
+            failedList.push(`${id}: ${e instanceof Error ? e.message : "lỗi"}`);
+          }
+          setStats({
+            done: doneCount,
+            total: queue.length,
+            skipped: skippedCount,
+            failed: failCount,
+            r2Mb: Math.round((totalBytes / 1048576) * 10) / 10,
+          });
+          setProgress(
+            `Đang nhập kho Public Domain CC0: ${doneCount + failCount}/${queue.length} cuốn · Thành công: ${doneCount} · Lỗi: ${failCount} · R2 đợt này: ${(totalBytes / 1048576).toFixed(1)} MB`
+          );
+          if (syncedBuf.length >= 30) {
+            onSynced(syncedBuf.splice(0, syncedBuf.length));
+          }
+        }
+      });
+
+      await Promise.all(workers);
+      if (syncedBuf.length) onSynced(syncedBuf.splice(0, syncedBuf.length));
+      await request("/api/admin/content/books/import-r2", {
+        method: "POST",
+        body: JSON.stringify({ action: "invalidate" }),
+      }).catch(() => {});
+      setErrors(failedList);
+      if (stopRef.current) {
+        setStatus("paused");
+        setProgress(`Đã tạm dừng tại ${doneCount}/${queue.length} cuốn. Bấm lại để tiếp tục.`);
+      } else {
+        setStatus("done");
+        setProgress(
+          `✨ Hoàn tất nhập ${doneCount}/${queue.length} cuốn Public Domain CC0 lên R2 (bỏ qua ${skippedCount} cuốn đã có · ${(totalBytes / 1048576).toFixed(1)} MB R2${failCount ? ` · ${failCount} lỗi` : ""}).`
+        );
+      }
+    } catch (e) {
+      setStatus("idle");
+      setProgress("");
+      setErrors([e instanceof Error ? e.message : "Không thể kết nối nguồn Public Domain cục bộ."]);
+    }
+  }
+
+  useEffect(() => {
+    if (autoStartedRef.current || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("autopd") !== "1") return;
+    autoStartedRef.current = true;
+    void startImport();
+  }, []);
+
+  return (
+    <div
+      className={styles.notice}
+      data-pd-status={status}
+      style={{ alignItems: "flex-start", gap: 14, flexWrap: "wrap", marginBottom: 12 }}
+    >
+      <BookOpen size={20} />
+      <div style={{ flex: 1, minWidth: 260 }}>
+        <strong>🌍 Nhập kho sách kinh điển Public Domain CC0 (Lưu chương trực tiếp trên Cloudflare R2)</strong>
+        <p style={{ marginTop: 4 }}>
+          Nhập toàn bộ sách kinh điển miễn phí bản quyền (Standard Ebooks CC0 1.0 kèm bìa tranh nghệ thuật) — lưu nội dung chương JSON thẳng lên Cloudflare R2 Free (~0,5 MB/cuốn), chỉ lưu ~0,7 KB metadata trong Neon DB.
+        </p>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10, alignItems: "center" }}>
+          <input
+            type="text"
+            value={sourceUrl}
+            disabled={status === "running"}
+            onChange={(e) => setSourceUrl(e.target.value)}
+            style={{ padding: "8px 10px", borderRadius: 10, border: "1px solid rgba(0,0,0,.14)", fontSize: 12.5, width: 190 }}
+            aria-label="Địa chỉ máy chủ Public Domain cục bộ"
+          />
+          {status !== "running" ? (
+            <button id="pdImportStartBtn" type="button" className={styles.primary} onClick={() => void startImport()}>
+              <CloudUpload size={15} /> {status === "paused" ? "Tiếp tục nhập Public Domain" : "Nhập kho Public Domain R2"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={styles.secondary}
+              onClick={() => {
+                stopRef.current = true;
+              }}
+            >
+              Tạm dừng
+            </button>
+          )}
+        </div>
+        {stats.total > 0 && (
+          <div style={{ marginTop: 10 }}>
+            <div style={{ height: 8, borderRadius: 99, background: "rgba(0,0,0,.08)", overflow: "hidden" }}>
+              <div
+                style={{
+                  height: "100%",
+                  width: `${Math.min(100, Math.round(((stats.done + stats.failed) / Math.max(1, stats.total)) * 100))}%`,
+                  background: "var(--accent, #2e6b4f)",
+                  transition: "width .25s ease",
+                }}
+              />
+            </div>
+            <p style={{ marginTop: 6, fontSize: 12, fontWeight: 600 }}>
+              Public Domain R2: {stats.done}/{stats.total} thành công · Đã có sẵn: {stats.skipped} · Lỗi: {stats.failed} · R2: {stats.r2Mb} MB
             </p>
           </div>
         )}
