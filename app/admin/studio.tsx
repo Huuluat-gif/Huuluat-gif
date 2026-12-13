@@ -5133,6 +5133,119 @@ function PublicDomainImportPanel({ onSynced }: { onSynced: (items: RecordItem[])
     }
   }
 
+  async function runAuditCovers() {
+    if (status === "running") return;
+    setStatus("running");
+    setErrors([]);
+    setProgress("Đang đối chiếu toàn bộ ảnh bìa & nội dung sách trên Neon DB + Cloudflare R2…");
+    try {
+      const res = await request<{
+        totalRows: number;
+        publishedCount: number;
+        r2TotalObjects: number;
+        r2TotalGB: number;
+        brokenCoverCount: number;
+        brokenCovers: Array<{ id: string; title: string; reason: string; bytes?: number }>;
+        brokenContentCount: number;
+        brokenContent: Array<{ id: string; title: string; reason: string }>;
+        editorialFallbackCount: number;
+      }>("/api/admin/content/books/curate");
+      setStatus("done");
+      setProgress(
+        `🔍 Rà soát R2 + DB hoàn tất: ${res.publishedCount}/${res.totalRows} sách xuất bản · R2: ${res.r2TotalGB} GB (${res.r2TotalObjects} tệp) · Bìa lỗi/thiếu: ${res.brokenCoverCount} · Nội dung lỗi: ${res.brokenContentCount} · Bìa chữ fallback: ${res.editorialFallbackCount}`
+      );
+      if (res.brokenCoverCount > 0 || res.brokenContentCount > 0) {
+        const samples = [
+          ...res.brokenCovers.slice(0, 6).map((x) => `[bìa:${x.reason}] ${x.id} (${x.title.slice(0, 28)})`),
+          ...res.brokenContent.slice(0, 4).map((x) => `[file:${x.reason}] ${x.id}`),
+        ];
+        setErrors(samples);
+      }
+      // Also mirror audit result to local bridge if running
+      const base = sourceUrl.replace(/\/+$/, "");
+      void fetch(`${base}/api/se/save-audit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(res),
+      }).catch(() => {});
+    } catch (e) {
+      setStatus("idle");
+      setProgress("");
+      setErrors([e instanceof Error ? e.message : "Không thể rà soát R2."]);
+    }
+  }
+
+  async function runCuratePlan() {
+    if (status === "running") return;
+    stopRef.current = false;
+    setStatus("running");
+    setErrors([]);
+    setProgress("Đang tải kế hoạch dọn trùng, sửa tên/tác giả & tối ưu kho sách…");
+    try {
+      const base = sourceUrl.replace(/\/+$/, "");
+      const planRes = await fetch(`${base}/api/se/curate-plan`, { cache: "no-store" });
+      if (!planRes.ok) throw new Error(`Chưa kết nối được ${base}/api/se/curate-plan (HTTP ${planRes.status})`);
+      const plan = (await planRes.json()) as {
+        deleteIds?: string[];
+        archiveIds?: string[];
+        patches?: Array<Record<string, unknown>>;
+      };
+      const delIds = Array.isArray(plan.deleteIds) ? plan.deleteIds : [];
+      const arcIds = Array.isArray(plan.archiveIds) ? plan.archiveIds : [];
+      const patches = Array.isArray(plan.patches) ? plan.patches : [];
+      const totalSteps = delIds.length + arcIds.length + patches.length;
+      let doneDel = 0, doneArc = 0, donePatch = 0;
+      setStats({ done: 0, total: Math.max(1, totalSteps), skipped: 0, failed: 0, r2Mb: 0 });
+
+      for (let i = 0; i < delIds.length && !stopRef.current; i += 350) {
+        const chunk = delIds.slice(i, i + 350);
+        const r = await request<{ deleted: number }>("/api/admin/content/books/curate", {
+          method: "POST",
+          body: JSON.stringify({ deleteIds: chunk, invalidate: i + 350 >= delIds.length && !arcIds.length && !patches.length }),
+        });
+        doneDel += r.deleted || 0;
+        setStats({ done: doneDel + doneArc + donePatch, total: Math.max(1, totalSteps), skipped: 0, failed: 0, r2Mb: 0 });
+        setProgress(`Đang xóa sách trùng / thừa / quá ngắn: ${doneDel}/${delIds.length}…`);
+      }
+
+      for (let i = 0; i < arcIds.length && !stopRef.current; i += 350) {
+        const chunk = arcIds.slice(i, i + 350);
+        const r = await request<{ archived: number }>("/api/admin/content/books/curate", {
+          method: "POST",
+          body: JSON.stringify({ archiveIds: chunk, invalidate: !patches.length }),
+        });
+        doneArc += r.archived || 0;
+        setStats({ done: doneDel + doneArc + donePatch, total: Math.max(1, totalSteps), skipped: 0, failed: 0, r2Mb: 0 });
+        setProgress(`Đang ẩn sách chưa có bìa hợp lý: ${doneArc}/${arcIds.length}…`);
+      }
+
+      for (let i = 0; i < patches.length && !stopRef.current; i += 80) {
+        const chunk = patches.slice(i, i + 80);
+        const r = await request<{ patched: number }>("/api/admin/content/books/curate", {
+          method: "POST",
+          body: JSON.stringify({ patches: chunk, invalidate: i + 80 >= patches.length }),
+        });
+        donePatch += r.patched || 0;
+        setStats({ done: doneDel + doneArc + donePatch, total: Math.max(1, totalSteps), skipped: 0, failed: 0, r2Mb: 0 });
+        setProgress(`Đang chuẩn hóa tên sách, tác giả & thể loại: ${donePatch}/${patches.length}…`);
+      }
+
+      await request("/api/admin/content/books/import-r2", {
+        method: "POST",
+        body: JSON.stringify({ action: "invalidate" }),
+      }).catch(() => {});
+
+      setStatus("done");
+      setProgress(
+        `✨ Hoàn tất tối ưu kho sách: Đã xóa ${doneDel} cuốn trùng/thừa/quá ngắn · Ẩn ${doneArc} cuốn · Sửa tên/tác giả/thể loại ${donePatch} cuốn!`
+      );
+    } catch (e) {
+      setStatus("idle");
+      setProgress("");
+      setErrors([e instanceof Error ? e.message : "Lỗi chạy kế hoạch tối ưu kho sách."]);
+    }
+  }
+
   useEffect(() => {
     if (autoStartedRef.current || typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
@@ -5169,6 +5282,12 @@ function PublicDomainImportPanel({ onSynced }: { onSynced: (items: RecordItem[])
               </button>
               <button id="pdCoverUpgradeBtn" type="button" className={styles.secondary} onClick={() => void startCoverUpgrade()}>
                 <ImagePlus size={15} /> Cập nhật bìa sách thật
+              </button>
+              <button id="pdAuditCoversBtn" type="button" className={styles.secondary} onClick={() => void runAuditCovers()}>
+                🔍 Rà soát bìa &amp; R2
+              </button>
+              <button id="pdCurateBtn" type="button" className={styles.secondary} onClick={() => void runCuratePlan()}>
+                🧹 Tối ưu &amp; Dọn kho sách
               </button>
             </>
           ) : (
