@@ -1,0 +1,61 @@
+{
+  "id": "/?source=pwa",
+  "name": "Lowf — Book & beyond",
+  "short_name": "Lowf",
+  "description": "Thư viện sách, không gian tập trung, highlight và dịch thuật dành riêng cho người yêu sách.",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "background_color": "#0f1914",
+  "theme_color": "#18362a",
+  "orientation": "any",
+  "lang": "vi",
+  "categories": ["books", "education", "entertainment"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Thư viện sách",
+      "short_name": "Thư viện",
+      "url": "/?view=library&source=pwa",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Kệ sách của tôi",
+      "short_name": "Kệ sách",
+      "url": "/?view=pdf&source=pwa",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Nhạc & Không gian",
+      "short_name": "Âm nhạc",
+      "url": "/?view=studio&source=pwa",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

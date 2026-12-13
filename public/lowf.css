@@ -2975,3 +2975,9 @@ body.is-scrolling .lm3d-svg{
 /* Cross-device smoothness: zero tap delay & virtualized book cards */
 .reader button,.reader-sheet button,.bottom-nav button{touch-action:manipulation}
 .book-card{content-visibility:auto;contain-intrinsic-size:240px 340px}
+/* PWA Native Standalone Polish */
+.pwa-install-nav em{background:linear-gradient(135deg,#d4b16a,#b88c3a);color:#14221a;font-weight:700}
+@media(display-mode:standalone){
+  html,body{overscroll-behavior-y:none}
+  .topbar{padding-top:max(8px,env(safe-area-inset-top))}
+}

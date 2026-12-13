@@ -12,7 +12,15 @@ const nextConfig: NextConfig = {
     {source:'/lowf.html',headers:[
       {key:'Cache-Control',value:'public, max-age=0, s-maxage=30, must-revalidate'}
     ]},
-    {source:'/:file(lowf\\.css|lowf\\.js|christmas-3d\\.js|media\\.js|icons\\.js|reader-tools\\.css|reader-tools\\.js|reader-speech\\.js|favicon\\.svg)',headers:[
+    {source:'/sw.js',headers:[
+      {key:'Cache-Control',value:'no-cache, no-store, must-revalidate'},
+      {key:'Service-Worker-Allowed',value:'/'}
+    ]},
+    {source:'/manifest.webmanifest',headers:[
+      {key:'Content-Type',value:'application/manifest+json; charset=utf-8'},
+      {key:'Cache-Control',value:'public, max-age=300'}
+    ]},
+    {source:'/:file(lowf\\.css|lowf\\.js|christmas-3d\\.js|media\\.js|icons\\.js|reader-tools\\.css|reader-tools\\.js|reader-speech\\.js|favicon\\.svg|icon-192\\.png|icon-512\\.png|apple-touch-icon\\.png)',headers:[
       {key:'Cache-Control',value:'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800'}
     ]}
   ]; }
