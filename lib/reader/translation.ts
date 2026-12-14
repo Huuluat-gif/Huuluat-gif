@@ -29,7 +29,7 @@ export type TranslationResult = {
   ipa: string;
   sourceLang: string;
   targetLang: TranslationQuery['target'];
-  provider: 'Google' | 'MyMemory';
+  provider: 'Google' | 'Gemini' | 'MyMemory';
   warnings: string[];
 };
 
@@ -102,26 +102,119 @@ async function translateFromGoogle(
   query: TranslationQuery,
   fetcher: typeof fetch
 ): Promise<{ translation: string; detectedSource: string } | null> {
-  const url = new URL('https://translate.googleapis.com/translate_a/single');
-  url.searchParams.set('client', 'gtx');
-  url.searchParams.set('sl', query.source);
-  url.searchParams.set('tl', query.target);
-  url.searchParams.set('dt', 't');
-  url.searchParams.set('q', query.text);
-  try {
-    const { response, body } = await jsonFromFixedProvider(url, fetcher);
-    if (!response.ok || !Array.isArray(body) || !Array.isArray(body[0])) return null;
-    const segments: string[] = [];
-    for (const part of body[0]) {
-      if (Array.isArray(part) && typeof part[0] === 'string') segments.push(part[0]);
+  for (const client of ['gtx', 'dict-chrome-ex'] as const) {
+    const url = new URL('https://translate.googleapis.com/translate_a/single');
+    url.searchParams.set('client', client);
+    url.searchParams.set('sl', query.source);
+    url.searchParams.set('tl', query.target);
+    url.searchParams.set('dt', 't');
+    url.searchParams.set('q', query.text);
+    try {
+      const response = await fetcher(url.toString(), {
+        signal: AbortSignal.timeout(3500),
+        redirect: 'follow',
+        headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0' },
+      });
+      if (!response.ok) continue;
+      const body = (await response.json().catch(() => null)) as unknown;
+      const sentences = Array.isArray(body)
+        ? body[0]
+        : object(body)?.sentences;
+      if (!Array.isArray(sentences)) continue;
+      const segments: string[] = [];
+      for (const part of sentences) {
+        if (Array.isArray(part) && typeof part[0] === 'string') segments.push(part[0]);
+        else if (object(part) && typeof object(part)?.trans === 'string') segments.push(String(object(part)?.trans));
+      }
+      const translation = plainProviderText(segments.join(''));
+      const rawDetected = Array.isArray(body) ? body[2] : object(body)?.src;
+      const detected = typeof rawDetected === 'string' && rawDetected.length <= 10 ? rawDetected : query.source;
+      if (translation) return { translation, detectedSource: detected };
+    } catch {
+      continue;
     }
-    const translation = plainProviderText(segments.join(''));
-    const detected = typeof body[2] === 'string' && body[2].length <= 10 ? body[2] : query.source;
-    if (!translation) return null;
-    return { translation, detectedSource: detected };
-  } catch {
-    return null;
   }
+  return null;
+}
+
+const LANG_NAMES: Record<string, string> = {
+  auto: 'auto-detected language',
+  en: 'English',
+  vi: 'Vietnamese',
+  fr: 'French',
+  de: 'German',
+  es: 'Spanish',
+  it: 'Italian',
+  pt: 'Portuguese',
+  ja: 'Japanese',
+  ko: 'Korean',
+  zh: 'Chinese',
+  ru: 'Russian',
+};
+
+async function translateFromGemini(
+  query: TranslationQuery,
+  wantIpa: boolean,
+  fetcher: typeof fetch
+): Promise<{ translation: string; detectedSource: string; ipa: string } | null> {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) return null;
+  const targetName = LANG_NAMES[query.target] || query.target;
+  const sourceHint = query.source === 'auto' ? 'auto-detect the source language' : `source language is ${LANG_NAMES[query.source] || query.source}`;
+  const prompt =
+    `Translate the following text into natural, accurate ${targetName} (${sourceHint}). ` +
+    `Return ONLY a valid JSON object with keys: "translation" (string), "sourceLang" (2-letter ISO code like "en","vi","fr"), ` +
+    `"ipa" (string: ${wantIpa ? 'standard US/UK IPA in /.../ for the input English word or short phrase' : 'empty string ""'}). ` +
+    `Text:\n${query.text}`;
+
+  for (const model of ['gemini-2.5-flash-lite', 'gemini-2.0-flash'] as const) {
+    try {
+      const res = await fetcher(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: 'POST',
+          signal: AbortSignal.timeout(7500),
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.1,
+              maxOutputTokens: 1024,
+              responseMimeType: 'application/json',
+            },
+          }),
+        }
+      );
+      if (!res.ok) continue;
+      const data = (await res.json().catch(() => null)) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      } | null;
+      const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      if (!raw) continue;
+      let parsed: Record<string, unknown> | null = null;
+      try {
+        parsed = object(JSON.parse(raw));
+      } catch {
+        const m = raw.match(/\{[\s\S]*\}/);
+        if (m) {
+          try { parsed = object(JSON.parse(m[0])); } catch { parsed = null; }
+        }
+      }
+      if (!parsed) continue;
+      const translation = plainProviderText(parsed.translation);
+      if (!translation) continue;
+      const srcRaw = plainProviderText(parsed.sourceLang, 10).toLowerCase();
+      const detectedSource = /^[a-z]{2,3}$/.test(srcRaw) ? srcRaw : query.source === 'auto' ? 'en' : query.source;
+      const ipa = wantIpa ? plainProviderText(parsed.ipa, 160) : '';
+      return { translation, detectedSource, ipa };
+    } catch {
+      continue;
+    }
+  }
+  return null;
 }
 
 async function translateFromMyMemory(query: TranslationQuery, fetcher: typeof fetch): Promise<string> {
@@ -130,6 +223,7 @@ async function translateFromMyMemory(query: TranslationQuery, fetcher: typeof fe
   const url = new URL('https://api.mymemory.translated.net/get');
   url.searchParams.set('q', textForMm);
   url.searchParams.set('langpair', `${src}|${query.target}`);
+  url.searchParams.set('de', 'support@lowflibray.com');
   let upstream: { response: Response; body: unknown };
   try {
     upstream = await jsonFromFixedProvider(url, fetcher);
@@ -179,22 +273,31 @@ export async function lookupTranslation(input: unknown, fetcher: typeof fetch = 
     /^[a-z]+(?:['’-][a-z]+)*$/i.test(query.text) &&
     query.text.length <= 80;
 
-  const [googleRes, ipa] = await Promise.all([
+  const [googleRes, dictIpa] = await Promise.all([
     translateFromGoogle(query, fetcher),
     singleEnglishWord ? englishIPA(query.text, fetcher) : Promise.resolve(''),
   ]);
 
   let translation = '';
   let resolvedSource: string = query.source;
-  let provider: 'Google' | 'MyMemory' = 'Google';
+  let provider: 'Google' | 'Gemini' | 'MyMemory' = 'Google';
+  let ipa = dictIpa;
 
   if (googleRes) {
     translation = googleRes.translation;
     resolvedSource = googleRes.detectedSource || query.source;
   } else {
-    provider = 'MyMemory';
-    translation = await translateFromMyMemory(query, fetcher);
-    resolvedSource = query.source === 'auto' ? (query.target === 'vi' ? 'en' : 'vi') : query.source;
+    const geminiRes = await translateFromGemini(query, singleEnglishWord && !ipa, fetcher);
+    if (geminiRes) {
+      provider = 'Gemini';
+      translation = geminiRes.translation;
+      resolvedSource = geminiRes.detectedSource || query.source;
+      if (!ipa && geminiRes.ipa) ipa = geminiRes.ipa;
+    } else {
+      provider = 'MyMemory';
+      translation = await translateFromMyMemory(query, fetcher);
+      resolvedSource = query.source === 'auto' ? (query.target === 'vi' ? 'en' : 'vi') : query.source;
+    }
   }
 
   const warnings: string[] = [];

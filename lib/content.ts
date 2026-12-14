@@ -11,7 +11,9 @@ export function publicItem(row:Record<string,unknown>,entitled=false):ContentIte
  const directCover=typeof row.cover_pathname==='string'&&row.cover_pathname?r2PublicUrl(row.cover_pathname):null;
  if(directCover)output.cover=directCover;
  else if(d.coverAssetId)output.cover=`/api/assets/${d.coverAssetId}`;
- if(d.assetId)output.url=`/api/assets/${d.assetId}`;
+ const directMedia=typeof row.media_pathname==='string'&&row.media_pathname?r2PublicUrl(row.media_pathname):null;
+ if(directMedia)output.url=directMedia;
+ else if(d.assetId)output.url=`/api/assets/${d.assetId}`;
  if(d.pdfAssetId)output.pdfUrl=`/api/assets/${d.pdfAssetId}`;
  if(d.access==='member'&&!entitled){delete output.chapters;delete output.chaptersR2Key;delete output.chaptersUrl;delete output.pdfUrl;delete output.url;delete output.youtubeId;delete output.youtubeUrl;output.locked=true;}
  if(row.kind==='books')output.canRead=d.access!=='member'||entitled;

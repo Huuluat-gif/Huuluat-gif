@@ -366,7 +366,8 @@ function applyReaderPrefs(){
  $('#readerBody')?.style.setProperty('--reader-font',rp.fontSize+'px');
  $('#pdfPageStage')?.classList.toggle('pdf-scan-blend',!!rp.scanBlend&&(!!state.reader?.isScan||rp.paper==='dusk'||rp.paper==='midnight'));
  $$('.paper-dot').forEach(d=>d.classList.toggle('active',d.dataset.id===rp.paper));
- $$('[data-action="reader-layout"]').forEach(b=>b.classList.toggle('active',b.dataset.id===rp.layout));
+ const effLayout=(rp.layout==='spread'&&window.innerWidth<900)?'single':rp.layout;
+ $$('[data-action="reader-layout"]').forEach(b=>b.classList.toggle('active',b.dataset.id===effLayout));
  renderReaderStylePop();
 }
 function renderReaderStylePop(){
@@ -377,8 +378,9 @@ function renderReaderStylePop(){
  syncReaderPopBackdrop();
  if(!stylePopOpen)return;
  const rp=readerPrefs();
+ const effLayout=(rp.layout==='spread'&&window.innerWidth<900)?'single':rp.layout;
  pop.innerHTML=`<div class="rs-head" style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px"><div><strong>🎨 Tối ưu không gian đọc của bạn</strong><small>Áp dụng cho cả sách chữ, Ebook &amp; PDF scan</small></div><button type="button" class="reader-pop-close" data-action="reader-pop-close" aria-label="Đóng">×</button></div>
-  <div class="rs-section"><label>Chế độ hiển thị trang</label><div class="rs-grid-3">${[['spread','📖 2 trang lớn'],['single','📄 1 trang'],['scroll','📜 Cuộn liền mạch']].map(([id,lbl])=>`<button type="button" class="${rp.layout===id?'active':''}" data-action="reader-layout" data-id="${id}">${lbl}</button>`).join('')}</div></div>
+  <div class="rs-section"><label>Chế độ hiển thị trang</label><div class="rs-grid-3">${[['spread','📖 2 trang lớn'],['single','📄 1 trang'],['scroll','📜 Cuộn liền mạch']].map(([id,lbl])=>`<button type="button" class="${effLayout===id?'active':''}" data-action="reader-layout" data-id="${id}">${lbl}</button>`).join('')}</div></div>
   <div class="rs-section"><label>8 màu giấy bảo vệ mắt</label><div class="rs-papers-4">${READER_PAPERS.map(p=>`<button type="button" class="rs-paper ${rp.paper===p.id?'active':''}" data-action="paper-tone" data-id="${p.id}"><span style="background:${p.bg};color:${p.ink}">Aa</span><small>${p.name}</small></button>`).join('')}</div></div>
   <div class="rs-section"><label>Độ sáng dịu mắt (${rp.dim}%)</label><div class="rs-dim-row"><span>🌙</span><input type="range" id="readerDimRange" min="55" max="100" step="5" value="${rp.dim}" aria-label="Độ sáng trang đọc"><span>☀️</span></div></div>
   <div class="rs-section"><label>Hiệu ứng lật trang giấy thật</label><div class="rs-grid-2">${READER_FLIPS.map(f=>`<button type="button" class="${rp.flip===f.id?'active':''}" data-action="reader-flip" data-id="${f.id}">${f.name}</button>`).join('')}</div><button type="button" class="rs-sound-btn ${rp.pageSound?'active':''}" data-action="reader-page-sound" aria-pressed="${rp.pageSound}">${rp.pageSound?'🔊 Tiếng sột soạt giấy thật: Đang bật':'🔇 Tiếng sột soạt giấy thật: Đang tắt'}</button></div>
@@ -389,7 +391,12 @@ function splitChapterPages(chapter,layout){
  const paras=(chapter?.paragraphs||[]).map(p=>String(p||'').trim()).filter(Boolean);
  if(!paras.length)return [[]];
  if(layout==='scroll')return [paras];
- const target=layout==='spread'?540:980;
+ const rp=readerPrefs();
+ const isMob=window.innerWidth<=760;
+ const fontScale=18/Math.max(15,Math.min(24,Number(rp.fontSize)||18));
+ const lineScale=rp.lineHeight==='airy'?0.86:rp.lineHeight==='cozy'?1.08:1;
+ const baseTarget=layout==='spread'?500:(isMob?610:800);
+ const target=Math.max(320,Math.round(baseTarget*fontScale*lineScale));
  const pages=[];let cur=[],chars=0;
  for(const p of paras){
   if(cur.length&&chars+p.length>target){pages.push(cur);cur=[];chars=0;}
@@ -1311,8 +1318,8 @@ function coverURL(b){
  if(typeof b.cover==='string'&&b.cover.startsWith('https://media.lowflibray.com/'))return b.cover;
  return b.coverAssetId?asset(b.coverAssetId):(typeof b.cover==='string'&&(b.cover.startsWith('data:image/')||safeURL(b.cover))?b.cover:'');
 }
-function coverHTML(b,className=''){const url=coverURL(b);return url?`<span class="book-jacket ${className}"><img src="${esc(url)}" alt="Bìa ${esc(b.title)}" data-book-id="${esc(b.id||'')}" width="300" height="420" loading="lazy" decoding="async"></span>`:`<span class="book-placeholder">${esc(b.title)}</span>`}
-function card(b){const saved=state.data.saved.includes(b.id);const memberTag=b.access==='member'?'<span class="format-tag">Thành viên</span>':'';const pagesText=Number(b.pageCount)>=20?` · ${b.pageCount} trang`:'';return `<article class="book-card"><div class="book-cover">${coverHTML(b)}<button class="cover-target" data-action="read" data-id="${esc(b.id)}" aria-label="Đọc ${esc(b.title)}"></button>${memberTag}${isOwner()?`<div class="cover-owner-bar"><button type="button" class="cover-edit-btn" data-action="book-cover-edit" data-id="${esc(b.id)}" title="Tự thay ảnh bìa hoặc chọn mẫu bìa mới">📷 Đổi bìa</button><button type="button" class="cover-hide-btn" data-action="book-hide" data-id="${esc(b.id)}" title="Xóa cuốn sách này khỏi trang (có thể khôi phục)">🗑️ Xóa khỏi trang</button></div>`:''}<button class="bookmark ${saved?'saved':''}" data-action="bookmark" data-id="${esc(b.id)}" aria-label="${saved?'Bỏ lưu':'Lưu'} ${esc(b.title)}" aria-pressed="${saved}">${icon('bookmark')}</button></div><h3 title="${esc(b.title)}">${esc(b.title)}</h3><p class="author">${esc(b.author||'Lowf tuyển chọn')}</p><div class="book-meta">${icon(b.access==='member'?'sparkles':'leaf')} ${b.access==='member'?'Dành cho thành viên':b.language==='en'?'Song ngữ · IPA':'Đọc miễn phí'}${pagesText}</div><div class="book-card-actions"><button class="button button-soft" data-action="read" data-id="${esc(b.id)}">${icon('book-open')} Mở trang sách</button>${isOwner()?`<button type="button" class="icon-button book-remove-inline" data-action="book-hide" data-id="${esc(b.id)}" title="Xóa khỏi trang" aria-label="Xóa ${esc(b.title)} khỏi trang">${icon('trash-2')}</button>`:''}</div></article>`}
+function coverHTML(b,className='',eager=false){const url=coverURL(b);return url?`<span class="book-jacket ${className}"><img src="${esc(url)}" alt="Bìa ${esc(b.title)}" data-book-id="${esc(b.id||'')}" width="300" height="420" loading="${eager?'eager':'lazy'}"${eager?' fetchpriority="high"':''} decoding="async"></span>`:`<span class="book-placeholder">${esc(b.title)}</span>`}
+function card(b,idx=99){const saved=state.data.saved.includes(b.id);const memberTag=b.access==='member'?'<span class="format-tag">Thành viên</span>':'';const pagesText=Number(b.pageCount)>=20?` · ${b.pageCount} trang`:'';return `<article class="book-card"><div class="book-cover">${coverHTML(b,'',idx<6)}<button class="cover-target" data-action="read" data-id="${esc(b.id)}" aria-label="Đọc ${esc(b.title)}"></button>${memberTag}${isOwner()?`<div class="cover-owner-bar"><button type="button" class="cover-edit-btn" data-action="book-cover-edit" data-id="${esc(b.id)}" title="Tự thay ảnh bìa hoặc chọn mẫu bìa mới">📷 Đổi bìa</button><button type="button" class="cover-hide-btn" data-action="book-hide" data-id="${esc(b.id)}" title="Xóa cuốn sách này khỏi trang (có thể khôi phục)">🗑️ Xóa khỏi trang</button></div>`:''}<button class="bookmark ${saved?'saved':''}" data-action="bookmark" data-id="${esc(b.id)}" aria-label="${saved?'Bỏ lưu':'Lưu'} ${esc(b.title)}" aria-pressed="${saved}">${icon('bookmark')}</button></div><h3 title="${esc(b.title)}">${esc(b.title)}</h3><p class="author">${esc(b.author||'Lowf tuyển chọn')}</p><div class="book-meta">${icon(b.access==='member'?'sparkles':'leaf')} ${b.access==='member'?'Dành cho thành viên':b.language==='en'?'Song ngữ · IPA':'Đọc miễn phí'}${pagesText}</div><div class="book-card-actions"><button class="button button-soft" data-action="read" data-id="${esc(b.id)}">${icon('book-open')} Mở trang sách</button>${isOwner()?`<button type="button" class="icon-button book-remove-inline" data-action="book-hide" data-id="${esc(b.id)}" title="Xóa khỏi trang" aria-label="Xóa ${esc(b.title)} khỏi trang">${icon('trash-2')}</button>`:''}</div></article>`}
 const categoryOrder=['kinhte','marketing','kynang','tamly','triethoc','lichsu','tieusu','khoahoc','suckhoe','vanhocvn','vanhocqt','tieuthuyet','kiemhiep','ngontinh','trinhtham','thieunhi','tamlinh','ngoaingu','phapluat','truyentranh','dacbiet'];
 const categoryLabels={marketing:'Bán hàng & Marketing',kinhte:'Kinh tế & Đầu tư',kynang:'Phát triển bản thân',tamly:'Tâm lý & Tư duy',triethoc:'Triết học & Tư tưởng',tieusu:'Tiểu sử & Hồi ký',suckhoe:'Y học & Sức khỏe',thieunhi:'Thiếu nhi & Gia đình',phapluat:'Pháp luật & Chính trị',ngoaingu:'Ngoại ngữ & Tiếng Anh',lichsu:'Lịch sử & Văn hóa',khoahoc:'Khoa học & Công nghệ',vanhocvn:'Văn học Việt Nam',vanhocqt:'Văn học thế giới',tieuthuyet:'Tiểu thuyết & Kỳ ảo',kiemhiep:'Kiếm hiệp & Tiên hiệp',ngontinh:'Ngôn tình & Tình cảm',truyentranh:'Truyện tranh & Manga',tamlinh:'Tôn giáo & Tâm linh',trinhtham:'Trinh thám & Kinh dị',dacbiet:'Tuyển chọn Lowf'};
 function orderedCategories(vis){const present=new Set(vis.map(b=>b.category).filter(Boolean));return [...categoryOrder.filter(k=>present.has(k)),...[...present].filter(k=>!categoryOrder.includes(k))];}
@@ -1325,7 +1332,7 @@ function matches(b){
  if(!bySort)return false;
  if(state.filter!=='all'&&b.category!==state.filter)return false;
  if(!q)return true;
- const hay=normSearch(`${b.title} ${b.author||''} ${categoryLabels[b.category]||''}`);
+ const hay=b._q||(b._q=normSearch(`${b.title} ${b.author||''} ${categoryLabels[b.category]||''}`));
  return hay.includes(q)||q.split(/\s+/).every(tok=>hay.includes(tok));
 }
 function sortedBooks(){const list=visibleBooks().filter(matches);if(state.sort==='az')return [...list].sort((a,b)=>String(a.title||'').localeCompare(String(b.title||''),'vi'));if(state.sort==='heavy-pdf')return [...list].sort((a,b)=>Number(b.pdfBytes||0)-Number(a.pdfBytes||0));if(state.sort==='featured'&&!state.query){return [...list].sort((a,b)=>{const aEn=a.language==='en'?1:0,bEn=b.language==='en'?1:0;if(aEn!==bEn)return aEn-bEn;return 0;});}return list}
@@ -1555,7 +1562,13 @@ function renderMain(){if(!state.loaded){$('#main').innerHTML=state.error?empty('
 function layoutDashboard(){const main=$('#main'),groups={},gather=(id,nodes)=>{const present=nodes.filter(Boolean);if(!present.length)return;const wrapper=document.createElement('section');wrapper.className='dashboard-section';wrapper.dataset.section=id;present.forEach(node=>wrapper.append(node));groups[id]=wrapper};gather('hero',[$('.hero',main)]);gather('stats',[$('.mobile-season-stage-wrap',main),$('.stats',main)]);const resume=$('.continue',main);if(resume)gather('continue',[resume.previousElementSibling,resume]);const shelf=$('#bookShelf',main),filters=$('.filters',main),shelfFoot=$('.shelf-foot',main);if(filters)gather('books',[filters.previousElementSibling,filters,shelf||filters.nextElementSibling,shelfFoot]);gather('ambient',[$('.ambient-card',main)]);gather('deal',[$('.member-card',main)]);$('.bento',main)?.remove();const s=mergedSettings(),order=Array.isArray(s.sections)?s.sections:['hero','stats','continue','books','ambient','deal'];for(const id of order){if(groups[id])main.append(groups[id])}}
 async function refreshMe(){const result=await api('/api/me');state.user=result.user||null;state.data={saved:[],progress:{},secondsByDay:{},...(result.data||{})};state.membership=result.membership||null;state.stats={xp:0,level:1,todaySeconds:0,monthSeconds:0,...result.stats};renderUser();renderRight();return result}
 function applyBootstrapData(data){
- state.books=Array.isArray(data.books)?data.books:[];
+ const prevCh=new Map((state.books||[]).filter(x=>Array.isArray(x.chapters)&&x.chapters.length).map(x=>[x.id,x.chapters]));
+ state.books=(Array.isArray(data.books)?data.books:[]).map(b=>{
+  const ch=prevCh.get(b.id);
+  const item=ch?{...b,chapters:ch}:b;
+  item._q=normSearch(`${item.title||''} ${item.author||''} ${categoryLabels[item.category]||''}`);
+  return item;
+ });
  state.tracks=Array.isArray(data.tracks)?data.tracks:[];
  state.videos=Array.isArray(data.videos)?data.videos:[];
  state.plans=Array.isArray(data.plans)?data.plans:[];
@@ -1565,7 +1578,7 @@ function applyBootstrapData(data){
  state.commerce=data.commerce||{enabled:false};
  state.loaded=true;
 }
-const BOOT_CACHE_NAME='lowf-boot-v2',BOOT_CACHE_KEY='/__lowf_boot_catalog__';
+const BOOT_CACHE_NAME='lowf-boot-v3',BOOT_CACHE_KEY='/__lowf_boot_catalog__';
 async function readBootCache(){
  if('caches' in window){
   try{
@@ -2023,8 +2036,8 @@ function ensureReaderTools(){
   if(window.LowfReaderTools)return Promise.resolve();
   if(_readerToolsPromise)return _readerToolsPromise;
   const loadScript=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error('Chưa tải được công cụ đọc sách. Hãy kiểm tra mạng và thử lại.'));document.head.appendChild(s)});
-  if(!document.querySelector('link[data-reader-css]')){const l=document.createElement('link');l.rel='stylesheet';l.href='/reader-tools.css?v=20261213d';l.dataset.readerCss='1';document.head.appendChild(l)}
-  _readerToolsPromise=loadScript('/reader-tools.js?v=20261213i').catch(err=>{_readerToolsPromise=null;throw err});
+  if(!document.querySelector('link[data-reader-css]')){const l=document.createElement('link');l.rel='stylesheet';l.href='/reader-tools.css?v=20261214b';l.dataset.readerCss='1';document.head.appendChild(l)}
+  _readerToolsPromise=loadScript('/reader-tools.js?v=20261214b').catch(err=>{_readerToolsPromise=null;throw err});
   return _readerToolsPromise;
 }
 async function openVocabularyLazy(){await ensureReaderTools();window.LowfReaderTools?.openVocabulary()}
@@ -2059,7 +2072,7 @@ async function openBook(id){
  if(!fresh.book){if($('#reader').open)$('#reader').close();throw new Error('Không tìm thấy nội dung sách.');}
  b=fresh.book;state.books=state.books.map(x=>x.id===id?b:x);
  const chapter=Math.max(0,Math.min((b.chapters?.length||1)-1,savedCh));
- state.reader={type:b.pdfAssetId?'remote':'chapters',bookId:id,id:b.pdfAssetId||id,directPdfUrl:b.signedPdfUrl||'',title:b.title,chapter,page:b.pdfAssetId?loadPdfPage('remote:'+b.pdfAssetId):1,pageStep:1,pages:1,ready:false,pdfReflow:false,isScan:false,pdfParagraphs:[]};
+ state.reader={type:b.pdfAssetId?'remote':'chapters',bookId:id,bookRef:b,id:b.pdfAssetId||id,directPdfUrl:b.signedPdfUrl||'',title:b.title,chapter,page:b.pdfAssetId?loadPdfPage('remote:'+b.pdfAssetId):1,pageStep:1,pages:1,ready:false,pdfReflow:false,isScan:false,pdfParagraphs:[]};
  $('#readerTitle').textContent=b.title;$('#readerSubtitle').textContent=b.author||'Lowf';
  const credit=$('#readerSource'),sourceURL=typeof b.sourceUrl==='string'&&/^https:\/\//.test(b.sourceUrl)?b.sourceUrl:'';
  credit.hidden=!(b.licenseLabel||sourceURL);
@@ -2126,7 +2139,8 @@ function renderPdfSmartBar(){
 async function renderChapter(turnDir=0){
  window.LowfSpeech?.onPageLoading?.();
  const r=state.reader;if(!r)return;
- const b=r.localBook||book(r.bookId);if(!b?.chapters?.length)return;
+ const liveB=book(r.bookId);
+ const b=r.localBook||(liveB?.chapters?.length?liveB:r.bookRef)||liveB;if(!b?.chapters?.length)return;
  let c=b.chapters[r.chapter];
  if(c&&c._lazy&&!r.localBook){
   const wantCh=r.chapter;
@@ -2263,11 +2277,14 @@ async function renderPDF(turnDir=0){
   icons();
  }finally{if(state.reader===r)state.pdfBusy=false}
 }
-function closeReader(){window.LowfSpeech?.stop();window.dispatchEvent(new Event('lowf:readerclose'));setReaderZen(false);timerOpen=false;stylePopOpen=false;tocOpen=false;renderTimerUI();renderReaderStylePop();renderReaderToc();const prior=state.reader;state.reader=null;state.pdfBusy=false;clearInterval(readerTimer);BookMedia.cancelRender?BookMedia.cancelRender():BookMedia.cancelPDF();$('#pdfSmartBar').hidden=true;$('#reader').close();if(prior?.bookId&&!prior?.localBook)saveUserData(true);heartbeat();renderMain()}
+function closeReader(){window.LowfSpeech?.stop();window.dispatchEvent(new Event('lowf:readerclose'));setReaderZen(false);timerOpen=false;stylePopOpen=false;tocOpen=false;renderTimerUI();renderReaderStylePop();renderReaderToc();const prior=state.reader;state.reader=null;state.pdfBusy=false;clearInterval(readerTimer);BookMedia.cancelRender?BookMedia.cancelRender():BookMedia.cancelPDF();$('#pdfSmartBar').hidden=true;$('#reader').close();syncPlayerHost();if(prior?.bookId&&!prior?.localBook)saveUserData(true);heartbeat();renderMain()}
 async function changePage(delta){
  const r=state.reader;if(!r)return;
  if(r.type!=='chapters'){if(state.pdfBusy)return;const step=r.pageStep||1;const page=Math.max(1,Math.min(r.pages,r.page+delta*step));if(page!==r.page){r.page=page;renderPDF(delta)}return}
- const b=r.localBook||book(r.bookId),subTotal=r.subTotal||1,nextSub=(r.subPage||0)+delta;
+ const liveB=book(r.bookId);
+ const b=r.localBook||(liveB?.chapters?.length?liveB:r.bookRef)||liveB;
+ if(!b?.chapters?.length)return;
+ const subTotal=r.subTotal||1,nextSub=(r.subPage||0)+delta;
  if(nextSub>=0&&nextSub<subTotal){r.subPage=nextSub;renderChapter(delta);return}
  const nextCh=r.chapter+(delta>0?1:-1);
  if(nextCh>=b.chapters.length){
@@ -2285,10 +2302,11 @@ async function changePage(delta){
   renderChapter(delta);
  }
 }
-function renderPlayer(){const playing=isAudioPlaying(),t=state.ambient?ambientModes[state.ambient]:state.tracks[state.trackIndex];$('#player').hidden=!t;$('#playerTitle').textContent=t?.title||'Âm nhạc của bạn';$('#playerArtist').textContent=state.ambient?`${t?.tag||'Studio'} · phát trực tiếp`:t?.artist||t?.composer||'Lowf tuyển chọn';$('#playerPlay').innerHTML=icon(playing?'pause':'play');$('#playerPlay').setAttribute('aria-label',playing?'Tạm dừng':'Phát nhạc');$('#audioSeek').disabled=!!state.ambient;const rBtn=$('#readerMusicBtn');if(rBtn){rBtn.classList.toggle('is-playing',playing);rBtn.setAttribute('aria-pressed',String(playing));const lbl=$('span:last-child',rBtn);if(lbl)lbl.textContent=playing?'Đang phát':'Nhạc';}icons()}
-async function playTrack(id){const index=state.tracks.findIndex(t=>t.id===id);if(index<0)return;const isTreeTrack=id===(mergedSettings().decor?.christmasTrackId||'');if(state.tracks[index].access==='member'&&!isOwner()&&!state.membership?.premium&&!isTreeTrack){state.user?navigate('plans'):auth();return}if(index===state.trackIndex&&!state.ambient&&audio.getAttribute('src')){await toggleAudio();return}audioEpoch++;BookMedia.pause();state.ambient=null;state.trackIndex=index;const t=state.tracks[index];if(!t.assetId&&!safeURL(t.url))throw new Error('Bản nhạc này chưa có tệp âm thanh.');audio.src=t.assetId?asset(t.assetId):safeURL(t.url);audio.volume=state.volume;try{await audio.play();heartbeat();renderPlayer();if(state.view==='studio')renderMain()}catch{renderPlayer();throw new Error('Chưa phát được bản nhạc. Hãy thử lại hoặc chọn bản khác.')}}
+function syncPlayerHost(){const p=$('#player'),rd=$('#reader');if(!p)return;const target=rd?.open?rd:document.body;if(p.parentElement!==target)target.appendChild(p);}
+function renderPlayer(){syncPlayerHost();const playing=isAudioPlaying(),t=state.ambient?ambientModes[state.ambient]:state.tracks[state.trackIndex];$('#player').hidden=!t;$('#playerTitle').textContent=t?.title||'Âm nhạc của bạn';$('#playerArtist').textContent=state.ambient?`${t?.tag||'Studio'} · phát trực tiếp`:t?.artist||t?.composer||'Lowf tuyển chọn';$('#playerPlay').innerHTML=icon(playing?'pause':'play');$('#playerPlay').setAttribute('aria-label',playing?'Tạm dừng':'Phát nhạc');$('#audioSeek').disabled=!!state.ambient;const rBtn=$('#readerMusicBtn');if(rBtn){rBtn.classList.toggle('is-playing',playing);rBtn.setAttribute('aria-pressed',String(playing));const lbl=$('span:last-child',rBtn);if(lbl)lbl.textContent=playing?'Đang phát':'Nhạc';}icons()}
+async function playTrack(id){const index=state.tracks.findIndex(t=>t.id===id);if(index<0)return;const isTreeTrack=id===(mergedSettings().decor?.christmasTrackId||'');if(state.tracks[index].access==='member'&&!isOwner()&&!state.membership?.premium&&!isTreeTrack){state.user?navigate('plans'):auth();return}if(index===state.trackIndex&&!state.ambient&&audio.getAttribute('src')){await toggleAudio();return}audioEpoch++;BookMedia.pause();state.ambient=null;state.trackIndex=index;const t=state.tracks[index];const directUrl=typeof t.url==='string'&&t.url.startsWith('https://media.lowflibray.com/')?t.url:'';const srcUrl=directUrl||(t.assetId?asset(t.assetId):safeURL(t.url));if(!srcUrl)throw new Error('Bản nhạc này chưa có tệp âm thanh.');audio.src=srcUrl;audio.volume=state.volume;try{await audio.play();heartbeat();renderPlayer();if(state.view==='studio')renderMain()}catch{if(String(t.id||'').startsWith('commons-')){await playAmbient('piano');toast('🎹 Đã tự chuyển sang bản Piano Studio (bản thu cổ điển đang bảo trì).');return}renderPlayer();throw new Error('Chưa phát được bản nhạc. Hãy thử lại hoặc chọn bản khác.')}}
 async function playAmbient(id){if(!ambientModes[id])return;audioEpoch++;audio.pause();state.trackIndex=-1;state.ambient=id;await BookMedia.play(id);BookMedia.setVolume(state.volume);renderPlayer();if(state.view==='studio')renderMain();heartbeat()}
-async function toggleAudio(){const playable=state.tracks.find(t=>t.assetId||safeURL(t.url));if(state.ambient){if(BookMedia.playing){BookMedia.pause();heartbeat()}else await BookMedia.play(state.ambient)}else if(audio.getAttribute('src')){if(audio.paused)await audio.play();else audio.pause()}else if(playable){await playTrack(playable.id);return}else{await playAmbient('hanoi_rain');return}renderPlayer();if(state.view==='studio')renderMain();heartbeat()}
+async function toggleAudio(){const playable=state.tracks.find(t=>typeof t.url==='string'&&t.url.startsWith('https://media.lowflibray.com/'))||state.tracks.find(t=>t.assetId||safeURL(t.url));if(state.ambient){if(BookMedia.playing){BookMedia.pause();heartbeat()}else await BookMedia.play(state.ambient)}else if(audio.getAttribute('src')){if(audio.paused)await audio.play();else audio.pause()}else if(playable){await playTrack(playable.id);return}else{await playAmbient('hanoi_rain');return}renderPlayer();if(state.view==='studio')renderMain();heartbeat()}
 function stopAudio(){audioEpoch++;audio.pause();audio.removeAttribute('src');audio.load();BookMedia.pause();state.ambient=null;state.trackIndex=-1;renderPlayer();if(state.view==='studio')renderMain();heartbeat()}
 async function nextTrack(delta){if(!state.tracks.length)return;const index=state.trackIndex<0?0:(state.trackIndex+delta+state.tracks.length)%state.tracks.length;const t=state.tracks[index];state.trackIndex=-1;await playTrack(t.id)}
 function trackCredit(id){const t=id?state.tracks.find(x=>x.id===id):state.tracks[state.trackIndex];if(state.ambient&&!id){modal('Âm thanh Ambient','<p class="license-info">Piano, Lo-fi và tiếng mưa được tổng hợp trực tiếp trên thiết bị bằng Web Audio. Không tải tệp âm nhạc ngoài và không có quảng cáo.</p>');return}if(!t)return;modal(t.title,`<div class="license-info"><p><strong>${esc(t.artist||t.composer||'')}</strong></p><p style="margin-top:15px">${esc(t.attribution||t.description||'Bản nhạc do Lowf tuyển chọn.')}</p>${t.license?`<p style="margin-top:12px">Giấy phép: ${esc(t.license)}</p>`:''}${safeURL(t.sourceUrl||t.source)?`<p style="margin-top:12px"><a href="${esc(safeURL(t.sourceUrl||t.source))}" target="_blank" rel="noopener noreferrer">Xem nguồn bản thu ↗</a></p>`:''}${safeURL(t.licenseUrl)?`<p><a href="${esc(safeURL(t.licenseUrl))}" target="_blank" rel="noopener noreferrer">Đọc giấy phép ↗</a></p>`:''}</div>`)}
@@ -2307,7 +2325,7 @@ function appendMoreBooks(kind,btn){
  if(isStore)state.storeLimit=next;else state.libraryLimit=next;
  const chunk=list.slice(cur,next);
  if(chunk.length){
-  grid.insertAdjacentHTML('beforeend',chunk.map(isStore?storeCard:card).join(''));
+  grid.insertAdjacentHTML('beforeend',chunk.map((item,i)=>isStore?storeCard(item):card(item,cur+i)).join(''));
  }
  const shown=Math.min(next,list.length),more=Math.max(0,list.length-shown);
  if(btn){
@@ -2775,7 +2793,21 @@ setInterval(()=>heartbeat(),15000);setInterval(()=>{if(state.view==='community'&
 let lastFocusRefresh=0;window.addEventListener('focus',()=>{if(state.user&&!$('#modal').open&&Date.now()-lastFocusRefresh>45000){lastFocusRefresh=Date.now();refreshMe().then(()=>{if(state.view==='profile')renderMain()}).catch(()=>{})}});
 window.LowfReaderBridge=Object.freeze({getContext:()=>{const r=state.reader,b=r?.bookId?(r.localBook||book(r.bookId)):null;const visibleChapterText=r?.type==='chapters'?[...$$('#readerBody h2, #readerBody p')].map(el=>el.textContent?.trim()).filter(Boolean).join('\n\n'):'';return {open:$('#reader').open,ready:!!r?.ready,bookId:r?.bookId||(r?.type==='local'?'local:'+r.id:''),chapter:r?.chapter||0,page:r?.page||1,type:r?.type||'',title:r?.title||'',language:b?.language||'vi',user:state.user,text:r?.type==='chapters'?(visibleChapterText||[b?.chapters?.[r.chapter]?.title,...(b?.chapters?.[r.chapter]?.paragraphs||[])].filter(Boolean).join('\n\n')):r?.pdfText||''}},nextPage:async()=>{const r=state.reader;if(!r||!$('#reader').open)return 'end';if(r.type!=='chapters'){if((r.pageEnd||r.page)>=r.pages)return 'end';await changePage(1);return 'turned';}const b=r.localBook||book(r.bookId);const atEnd=r.chapter>=(b?.chapters?.length||1)-1&&(r.subPage||0)>=(r.subTotal||1)-1;if(atEnd)return 'end';await changePage(1);return 'turned';},requestAuth:()=>auth(),api,toast});
 window.addEventListener('lowf:speech-state',e=>{const speaking=e.detail?.status==='playing',duck=e.detail?.duckAmbient!==false;if(speaking){if(!duck&&isAudioPlaying()){audio.pause();BookMedia.pause();renderPlayer()}else{const low=Math.max(0.05,state.volume*0.18);audio.volume=low;BookMedia.setVolume(low)}}else{audio.volume=state.volume;BookMedia.setVolume(state.volume)}});
-let _wasScrolled=false,_scrollEndTimer=0;window.addEventListener('scroll',()=>{const next=window.scrollY>36;if(next!==_wasScrolled){_wasScrolled=next;document.body.classList.toggle('is-scrolled',next)}if(!document.body.classList.contains('is-scrolling'))document.body.classList.add('is-scrolling');clearTimeout(_scrollEndTimer);_scrollEndTimer=setTimeout(()=>document.body.classList.remove('is-scrolling'),140);},{passive:true});
+let _wasScrolled=false,_wasDeep=false,_scrollEndTimer=0,_scrollTopBtn=null;
+function syncScrollTopBtn(show){
+  if(!_scrollTopBtn&&show){
+    _scrollTopBtn=document.createElement('button');
+    _scrollTopBtn.type='button';
+    _scrollTopBtn.id='scrollTopBtn';
+    _scrollTopBtn.className='scroll-top-fab';
+    _scrollTopBtn.setAttribute('aria-label','Lên đầu trang');
+    _scrollTopBtn.innerHTML='↑ Lên đầu';
+    _scrollTopBtn.addEventListener('click',()=>window.scrollTo({top:0,behavior:'smooth'}));
+    document.body.appendChild(_scrollTopBtn);
+  }
+  if(_scrollTopBtn)_scrollTopBtn.classList.toggle('is-visible',!!show);
+}
+window.addEventListener('scroll',()=>{const y=window.scrollY,next=y>36,deep=y>900&&['library','store','dashboard'].includes(state.view);if(next!==_wasScrolled){_wasScrolled=next;document.body.classList.toggle('is-scrolled',next)}if(deep!==_wasDeep){_wasDeep=deep;syncScrollTopBtn(deep)}if(!document.body.classList.contains('is-scrolling'))document.body.classList.add('is-scrolling');clearTimeout(_scrollEndTimer);_scrollEndTimer=setTimeout(()=>document.body.classList.remove('is-scrolling'),140);},{passive:true});
 /* ===== PWA: Service Worker + Native Install Prompt (Android/Desktop/iOS) ===== */
 let deferredPwaPrompt=null;
 const isStandalonePwa=()=>matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;

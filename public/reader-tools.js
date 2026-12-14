@@ -242,7 +242,10 @@
     const text=$('#translateText').value.trim();let source=$('#translateSource').value,target=$('#translateTarget').value;
     if(!text){status('#translationStatus','Hãy chọn hoặc nhập một từ / đoạn ngắn.',true);return;}
     if(Array.from(text).length>1500){status('#translationStatus','Đoạn này dài hơn 1.500 ký tự. Hãy chọn ít từ hơn.',true);return;}
-    if(source!=='auto'&&source===target){target=source==='vi'?'en':'vi';$('#translateTarget').value=target;}
+    if(source==='auto'){
+      if(looksVietnamese(text)&&target==='vi'){target='en';$('#translateTarget').value='en';}
+      else if(!looksVietnamese(text)&&target==='en'){target='vi';$('#translateTarget').value='vi';}
+    }else if(source===target){target=source==='vi'?'en':'vi';$('#translateTarget').value=target;}
     const epoch=++lookupEpoch;translation=null;$('#translationResult').hidden=true;status('#translationStatus','Đang dịch và tra phát âm…');$('[data-reader-tool=lookup]',panel).disabled=true;
     try{
       let result;
@@ -300,7 +303,7 @@
   const resizeObserver=new ResizeObserver(resizePDF);resizeObserver.observe($('#pdfPageStage'));
   function readerChanged(){
     const next=bridge.getContext(),nextKey=key(next);context=next;
-    if(nextKey!==contextKey){contextKey=nextKey;annotationEpoch++;annotations=[];annotationMore=false;annotationOffset=0;annotationLoading=false;pen=null;drawing=null;noteSelection(null);lookupEpoch++;translation=null;$('#translationResult').hidden=true;$('[data-reader-tool=lookup]',panel).disabled=false;$('#translateText').value='';status('#translationStatus','');const lang=next.language?.split('-')[0];$('#translateSource').value=languages[lang]?lang:'en';$('#translateTarget').value=lang==='vi'?'en':'vi';translationLimit();setPenMode(false);}
+    if(nextKey!==contextKey){contextKey=nextKey;annotationEpoch++;annotations=[];annotationMore=false;annotationOffset=0;annotationLoading=false;pen=null;drawing=null;noteSelection(null);lookupEpoch++;translation=null;$('#translationResult').hidden=true;$('[data-reader-tool=lookup]',panel).disabled=false;$('#translateText').value='';status('#translationStatus','');$('#translateSource').value='auto';$('#translateTarget').value='vi';translationLimit();setPenMode(false);}
     $$('.reader-location',panel).forEach(n=>n.textContent=locationLabel());setSelectionBarVisible(false);speech?.refresh();resizePDF();syncPen();renderNotes();
     if(context.ready){
       if(uid())loadAnnotations();

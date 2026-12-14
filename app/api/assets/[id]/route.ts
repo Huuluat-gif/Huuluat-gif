@@ -14,26 +14,8 @@ export const GET = route(async (request: Request, context: { params: Promise<{ i
     const cached = await streamPublicImageAsset(asset);
     if (cached) return cached;
   }
-  // Support direct HTTP Range streaming on R2 when clients request byte ranges through the API
-  const range = request.headers.get('range') || '';
-  if (range && isR2Path(asset.pathname) && /^bytes=\d*-\d*$/.test(range.trim())) {
-    const streamed = await storageStream(asset.pathname, { range: range.trim() });
-    if (streamed) {
-      const headers = new Headers({
-        'Content-Type': asset.content_type || 'application/octet-stream',
-        'Accept-Ranges': 'bytes',
-        'Cache-Control': asset.isPublic ? 'public, max-age=300, stale-while-revalidate=3600' : 'private, no-store, max-age=0',
-        'X-Content-Type-Options': 'nosniff',
-        'Referrer-Policy': 'no-referrer',
-      });
-      if (!asset.isPublic) headers.set('Vary', 'Cookie');
-      for (const h of ['content-length', 'content-range', 'etag', 'last-modified']) {
-        const val = streamed.headers.get(h);
-        if (val) headers.set(h, val);
-      }
-      return new Response(streamed.body, { status: streamed.status, headers });
-    }
-  }
+  // Redirect public R2 audio/video/pdf assets directly to the custom edge CDN before any Worker Range-streaming proxy.
+  // Cloudflare R2 custom domains handle HTTP Range (206 Partial Content) natively at the edge with zero Worker CPU/aborts.
   const publicEdgeUrl = asset.isPublic ? r2PublicUrl(asset.pathname) : null;
   if (publicEdgeUrl) {
     return new Response(null, {
@@ -46,6 +28,26 @@ export const GET = route(async (request: Request, context: { params: Promise<{ i
         'X-Content-Type-Options': 'nosniff',
       },
     });
+  }
+  // Support HTTP Range streaming on R2 for private (non-public) assets when requested through the API
+  const range = request.headers.get('range') || '';
+  if (range && isR2Path(asset.pathname) && /^bytes=\d*-\d*$/.test(range.trim())) {
+    const streamed = await storageStream(asset.pathname, { range: range.trim() });
+    if (streamed) {
+      const headers = new Headers({
+        'Content-Type': asset.content_type || 'application/octet-stream',
+        'Accept-Ranges': 'bytes',
+        'Cache-Control': 'private, no-store, max-age=0',
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'no-referrer',
+        Vary: 'Cookie',
+      });
+      for (const h of ['content-length', 'content-range', 'etag', 'last-modified']) {
+        const val = streamed.headers.get(h);
+        if (val) headers.set(h, val);
+      }
+      return new Response(streamed.body, { status: streamed.status, headers });
+    }
   }
   const url = await signedAssetURL(asset);
   return new Response(null, {

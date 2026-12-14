@@ -57,7 +57,8 @@ async function loadPublicCatalog() {
           CASE WHEN (c.data->>'fileBytes') ~ '^[0-9]+$' THEN (c.data->>'fileBytes')::bigint ELSE 0 END,
           0
         ) AS pdf_bytes,
-        acov.pathname AS cover_pathname
+        acov.pathname AS cover_pathname,
+        amedia.pathname AS media_pathname
       FROM lowf_content c
       LEFT JOIN lowf_assets a
         ON c.kind = 'books'
@@ -66,6 +67,10 @@ async function loadPublicCatalog() {
       LEFT JOIN lowf_assets acov
         ON (c.data->>'coverAssetId') ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
        AND acov.id = (c.data->>'coverAssetId')::uuid
+      LEFT JOIN lowf_assets amedia
+        ON c.kind IN ('tracks', 'videos')
+       AND (c.data->>'assetId') ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+       AND amedia.id = (c.data->>'assetId')::uuid
       WHERE c.status = 'published'
       ORDER BY
         CASE WHEN c.kind = 'books' AND (c.data->>'sortOrder') ~ '^[0-9]+$' THEN (c.data->>'sortOrder')::int ELSE 999999 END,
@@ -84,6 +89,7 @@ async function loadPublicCatalog() {
       chapter_count: Number(r.chapter_count || 0),
       pdf_bytes: Number(r.pdf_bytes || 0),
       cover_pathname: typeof r.cover_pathname === 'string' ? r.cover_pathname : null,
+      media_pathname: typeof r.media_pathname === 'string' ? r.media_pathname : null,
     })) as CachedCatalogRow[],
     publishedDesign: (design[0]?.settings as Record<string, unknown>) || null,
   };
