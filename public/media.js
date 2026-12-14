@@ -748,7 +748,7 @@
         disableAutoFetch: true,
         disableStream: true,
         disableRange: false,
-        rangeChunkSize: 262144
+        rangeChunkSize: (typeof window !== 'undefined' && window.innerWidth < 768) ? 131072 : 262144
       });
       return cache.task.promise;
     })();

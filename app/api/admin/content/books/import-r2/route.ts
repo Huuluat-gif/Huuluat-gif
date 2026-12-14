@@ -20,6 +20,23 @@ const ALLOWED_IMAGE_TYPES: Record<string, string> = {
   'image/avif': 'avif',
 };
 
+async function gzipBuffer(buf: Buffer): Promise<{ data: Uint8Array; encoding?: string }> {
+  try {
+    if (typeof CompressionStream !== 'undefined' && buf.byteLength > 2048) {
+      const cs = new CompressionStream('gzip');
+      const writer = cs.writable.getWriter();
+      void writer.write(new Uint8Array(buf)).then(() => writer.close());
+      const out = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+      if (out.byteLength > 0 && out.byteLength < buf.byteLength * 0.92) {
+        return { data: out, encoding: 'gzip' };
+      }
+    }
+  } catch {
+    // Fall back safely to raw UTF-8 JSON if runtime lacks CompressionStream
+  }
+  return { data: buf };
+}
+
 /**
  * GET /api/admin/content/books/import-r2
  * Returns existing book IDs so resumable bulk imports skip already-uploaded titles cleanly.
@@ -137,6 +154,7 @@ export const POST = route(async (request: Request) => {
   }
 
   const chaptersR2Key = `r2/books/chapters/${id}.json`;
+  const compressedChapters = await gzipBuffer(chaptersBuf);
   const coverFile = form.get('cover');
   let coverAssetId = typeof metaObj.coverAssetId === 'string' ? metaObj.coverAssetId : '';
   let coverBytes = 0;
@@ -152,8 +170,9 @@ export const POST = route(async (request: Request) => {
     const newAssetId = randomUUID();
     const coverPathname = `r2/lowf/${user.id}/image/${newAssetId}.${ext}`;
     await Promise.all([
-      r2PutObject(chaptersR2Key, chaptersBuf, 'application/json; charset=utf-8', {
+      r2PutObject(chaptersR2Key, compressedChapters.data, 'application/json; charset=utf-8', {
         cacheControl: 'public, max-age=31536000, immutable',
+        contentEncoding: compressedChapters.encoding,
       }),
       r2PutObject(coverPathname, covBuf, finalType, {
         cacheControl: 'public, max-age=31536000, immutable',
@@ -167,8 +186,9 @@ export const POST = route(async (request: Request) => {
     coverAssetId = newAssetId;
     coverBytes = covBuf.byteLength;
   } else {
-    await r2PutObject(chaptersR2Key, chaptersBuf, 'application/json; charset=utf-8', {
+    await r2PutObject(chaptersR2Key, compressedChapters.data, 'application/json; charset=utf-8', {
       cacheControl: 'public, max-age=31536000, immutable',
+      contentEncoding: compressedChapters.encoding,
     });
   }
 
@@ -177,7 +197,7 @@ export const POST = route(async (request: Request) => {
     id,
     chaptersR2Key,
     chapterCount,
-    fileBytes: chaptersBuf.byteLength + coverBytes,
+    fileBytes: compressedChapters.data.byteLength + coverBytes,
     ...(coverAssetId ? { coverAssetId } : {}),
   };
   delete cleanMeta.chapters;

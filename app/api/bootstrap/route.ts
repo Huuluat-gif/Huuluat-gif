@@ -56,12 +56,16 @@ async function loadPublicCatalog() {
           a.byte_size,
           CASE WHEN (c.data->>'fileBytes') ~ '^[0-9]+$' THEN (c.data->>'fileBytes')::bigint ELSE 0 END,
           0
-        ) AS pdf_bytes
+        ) AS pdf_bytes,
+        acov.pathname AS cover_pathname
       FROM lowf_content c
       LEFT JOIN lowf_assets a
         ON c.kind = 'books'
        AND (c.data->>'pdfAssetId') ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
        AND a.id = (c.data->>'pdfAssetId')::uuid
+      LEFT JOIN lowf_assets acov
+        ON (c.data->>'coverAssetId') ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+       AND acov.id = (c.data->>'coverAssetId')::uuid
       WHERE c.status = 'published'
       ORDER BY
         CASE WHEN c.kind = 'books' AND (c.data->>'sortOrder') ~ '^[0-9]+$' THEN (c.data->>'sortOrder')::int ELSE 999999 END,
@@ -79,6 +83,7 @@ async function loadPublicCatalog() {
       status: String(r.status),
       chapter_count: Number(r.chapter_count || 0),
       pdf_bytes: Number(r.pdf_bytes || 0),
+      cover_pathname: typeof r.cover_pathname === 'string' ? r.cover_pathname : null,
     })) as CachedCatalogRow[],
     publishedDesign: (design[0]?.settings as Record<string, unknown>) || null,
   };

@@ -1884,20 +1884,26 @@ export default function AdminStudio({environment='production'}:{environment?:'pr
                         aria-label="Lọc theo thể loại sách"
                       >
                         <option value="all">Tất cả thể loại</option>
-                        <option value="marketing">Bán hàng &amp; Marketing</option>
                         <option value="kinhte">Kinh tế &amp; Đầu tư</option>
+                        <option value="marketing">Bán hàng &amp; Marketing</option>
                         <option value="kynang">Phát triển bản thân</option>
                         <option value="tamly">Tâm lý &amp; Tư duy</option>
-                        <option value="phapluat">Pháp luật &amp; Chính trị</option>
-                        <option value="ngoaingu">Ngoại ngữ &amp; Tiếng Anh</option>
-                        <option value="lichsu">Lịch sử &amp; Văn minh</option>
+                        <option value="triethoc">Triết học &amp; Tư tưởng</option>
+                        <option value="lichsu">Lịch sử &amp; Văn hóa</option>
+                        <option value="tieusu">Tiểu sử &amp; Hồi ký</option>
                         <option value="khoahoc">Khoa học &amp; Công nghệ</option>
+                        <option value="suckhoe">Y học &amp; Sức khỏe</option>
                         <option value="vanhocvn">Văn học Việt Nam</option>
-                        <option value="vanhocqt">Văn học nước ngoài</option>
+                        <option value="vanhocqt">Văn học thế giới</option>
                         <option value="tieuthuyet">Tiểu thuyết &amp; Kỳ ảo</option>
-                        <option value="truyentranh">Truyện tranh &amp; Manga</option>
-                        <option value="tamlinh">Tôn giáo &amp; Tâm linh</option>
+                        <option value="kiemhiep">Kiếm hiệp &amp; Tiên hiệp</option>
+                        <option value="ngontinh">Ngôn tình &amp; Tình cảm</option>
                         <option value="trinhtham">Trinh thám &amp; Kinh dị</option>
+                        <option value="thieunhi">Thiếu nhi &amp; Gia đình</option>
+                        <option value="tamlinh">Tôn giáo &amp; Tâm linh</option>
+                        <option value="ngoaingu">Ngoại ngữ &amp; Tiếng Anh</option>
+                        <option value="phapluat">Pháp luật &amp; Chính trị</option>
+                        <option value="truyentranh">Truyện tranh &amp; Manga</option>
                         <option value="dacbiet">Tuyển chọn Lowf</option>
                       </select>
                     )}
@@ -3391,16 +3397,22 @@ export default function AdminStudio({environment='production'}:{environment?:'pr
                           <option value="marketing">Bán hàng &amp; Marketing</option>
                           <option value="kynang">Phát triển bản thân</option>
                           <option value="tamly">Tâm lý &amp; Tư duy</option>
-                          <option value="lichsu">Lịch sử &amp; Văn minh</option>
+                          <option value="triethoc">Triết học &amp; Tư tưởng</option>
+                          <option value="lichsu">Lịch sử &amp; Văn hóa</option>
+                          <option value="tieusu">Tiểu sử &amp; Hồi ký</option>
                           <option value="khoahoc">Khoa học &amp; Công nghệ</option>
-                          <option value="phapluat">Pháp luật &amp; Chính trị</option>
-                          <option value="ngoaingu">Ngoại ngữ &amp; Tiếng Anh</option>
+                          <option value="suckhoe">Y học &amp; Sức khỏe</option>
                           <option value="vanhocvn">Văn học Việt Nam</option>
-                          <option value="vanhocqt">Văn học nước ngoài</option>
+                          <option value="vanhocqt">Văn học thế giới</option>
                           <option value="tieuthuyet">Tiểu thuyết &amp; Kỳ ảo</option>
-                          <option value="truyentranh">Truyện tranh &amp; Manga</option>
+                          <option value="kiemhiep">Kiếm hiệp &amp; Tiên hiệp</option>
+                          <option value="ngontinh">Ngôn tình &amp; Tình cảm</option>
                           <option value="trinhtham">Trinh thám &amp; Kinh dị</option>
+                          <option value="thieunhi">Thiếu nhi &amp; Gia đình</option>
                           <option value="tamlinh">Tôn giáo &amp; Tâm linh</option>
+                          <option value="ngoaingu">Ngoại ngữ &amp; Tiếng Anh</option>
+                          <option value="phapluat">Pháp luật &amp; Chính trị</option>
+                          <option value="truyentranh">Truyện tranh &amp; Manga</option>
                           <option value="dacbiet">Tuyển chọn Lowf</option>
                         </select>
                       </Field>
@@ -4396,7 +4408,7 @@ function cleanBulkTitle(filename: string): { title: string; author: string } {
 }
 
 function BulkPdfImporter({ userId, onDone }: { userId: string; onDone: (items: RecordItem[]) => void }) {
-  const [category, setCategory] = useState<"marketing" | "kinhte" | "kynang" | "tamly" | "phapluat" | "ngoaingu" | "lichsu" | "khoahoc" | "vanhocvn" | "vanhocqt" | "tieuthuyet" | "truyentranh" | "tamlinh" | "trinhtham" | "dacbiet">("kinhte");
+  const [category, setCategory] = useState<"marketing" | "kinhte" | "kynang" | "tamly" | "triethoc" | "tieusu" | "suckhoe" | "thieunhi" | "phapluat" | "ngoaingu" | "lichsu" | "khoahoc" | "vanhocvn" | "vanhocqt" | "tieuthuyet" | "kiemhiep" | "ngontinh" | "truyentranh" | "tamlinh" | "trinhtham" | "dacbiet">("kinhte");
   const [status, setStatus] = useState<"needs_review" | "draft" | "published">("needs_review");
   const [access, setAccess] = useState<"free" | "member">("free");
   const [busy, setBusy] = useState(false);
@@ -4464,20 +4476,26 @@ function BulkPdfImporter({ userId, onDone }: { userId: string; onDone: (items: R
         </p>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10, alignItems: "center" }}>
           <select className={styles.categorySelect} value={category} onChange={(e) => setCategory(e.target.value as typeof category)} disabled={busy}>
-            <option value="marketing">Bán hàng &amp; Marketing</option>
             <option value="kinhte">Kinh tế &amp; Đầu tư</option>
+            <option value="marketing">Bán hàng &amp; Marketing</option>
             <option value="kynang">Phát triển bản thân</option>
             <option value="tamly">Tâm lý &amp; Tư duy</option>
-            <option value="phapluat">Pháp luật &amp; Chính trị</option>
-            <option value="ngoaingu">Ngoại ngữ &amp; Tiếng Anh</option>
-            <option value="lichsu">Lịch sử &amp; Văn minh</option>
+            <option value="triethoc">Triết học &amp; Tư tưởng</option>
+            <option value="lichsu">Lịch sử &amp; Văn hóa</option>
+            <option value="tieusu">Tiểu sử &amp; Hồi ký</option>
             <option value="khoahoc">Khoa học &amp; Công nghệ</option>
+            <option value="suckhoe">Y học &amp; Sức khỏe</option>
             <option value="vanhocvn">Văn học Việt Nam</option>
-            <option value="vanhocqt">Văn học nước ngoài</option>
+            <option value="vanhocqt">Văn học thế giới</option>
             <option value="tieuthuyet">Tiểu thuyết &amp; Kỳ ảo</option>
-            <option value="truyentranh">Truyện tranh &amp; Manga</option>
-            <option value="tamlinh">Tôn giáo &amp; Tâm linh</option>
+            <option value="kiemhiep">Kiếm hiệp &amp; Tiên hiệp</option>
+            <option value="ngontinh">Ngôn tình &amp; Tình cảm</option>
             <option value="trinhtham">Trinh thám &amp; Kinh dị</option>
+            <option value="thieunhi">Thiếu nhi &amp; Gia đình</option>
+            <option value="tamlinh">Tôn giáo &amp; Tâm linh</option>
+            <option value="ngoaingu">Ngoại ngữ &amp; Tiếng Anh</option>
+            <option value="phapluat">Pháp luật &amp; Chính trị</option>
+            <option value="truyentranh">Truyện tranh &amp; Manga</option>
             <option value="dacbiet">Tuyển chọn Lowf</option>
           </select>
           <select className={styles.categorySelect} value={status} onChange={(e) => setStatus(e.target.value as typeof status)} disabled={busy}>

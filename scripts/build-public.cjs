@@ -9,13 +9,28 @@ const runtime=`/* Lucide Icons, ISC license. Copyright Lucide Contributors. */\n
 fs.writeFileSync(path.join(dir,'icons.js'),runtime);
 fs.copyFileSync(path.join(dir,'lowf.html'),path.join(dir,'index.html'));
 if(process.env.CI||process.env.CF_PAGES){
+  let esbuild=null;
+  try{esbuild=require('esbuild');}catch{}
   for(const f of ['lowf.css','reader-tools.css']){
     const p=path.join(dir,f);
     if(fs.existsSync(p)){
       const raw=fs.readFileSync(p,'utf8');
-      const min=raw.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\s*\n+\s*/g,' ').replace(/\s{2,}/g,' ').trim();
+      const min=esbuild
+        ? esbuild.transformSync(raw,{loader:'css',minify:true}).code
+        : raw.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\s*\n+\s*/g,' ').replace(/\s{2,}/g,' ').trim();
       fs.writeFileSync(p,min);
       console.log(`Minified ${f}: ${(raw.length/1024).toFixed(1)}KB -> ${(min.length/1024).toFixed(1)}KB`);
+    }
+  }
+  if(esbuild){
+    for(const f of ['lowf.js','media.js','christmas-3d.js','reader-tools.js','icons.js']){
+      const p=path.join(dir,f);
+      if(fs.existsSync(p)){
+        const raw=fs.readFileSync(p,'utf8');
+        const min=esbuild.transformSync(raw,{loader:'js',minify:true,target:['es2020','safari14']}).code;
+        fs.writeFileSync(p,min);
+        console.log(`Minified ${f}: ${(raw.length/1024).toFixed(1)}KB -> ${(min.length/1024).toFixed(1)}KB`);
+      }
     }
   }
 }

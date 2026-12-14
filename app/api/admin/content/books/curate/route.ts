@@ -9,9 +9,9 @@ import { idSchema } from '@/lib/validation';
 export const dynamic = 'force-dynamic';
 
 const VALID_CATEGORIES = new Set([
-  'marketing', 'kinhte', 'kynang', 'tamly', 'phapluat', 'ngoaingu',
-  'lichsu', 'khoahoc', 'vanhocvn', 'vanhocqt', 'tieuthuyet',
-  'truyentranh', 'tamlinh', 'trinhtham', 'dacbiet',
+  'marketing', 'kinhte', 'kynang', 'tamly', 'triethoc', 'tieusu', 'suckhoe', 'thieunhi',
+  'phapluat', 'ngoaingu', 'lichsu', 'khoahoc', 'vanhocvn', 'vanhocqt',
+  'tieuthuyet', 'kiemhiep', 'ngontinh', 'truyentranh', 'tamlinh', 'trinhtham', 'dacbiet',
 ]);
 
 const patchItemSchema = z.object({

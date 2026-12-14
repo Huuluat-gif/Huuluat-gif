@@ -250,13 +250,14 @@ export async function r2PutObject(
   key: string,
   body: Buffer | Uint8Array,
   contentType: string,
-  options?: { cacheControl?: string }
+  options?: { cacheControl?: string; contentEncoding?: string }
 ): Promise<{ sha256: string; etag?: string; size: number }> {
   const sha256 = sha256Hex(body);
   const res = await r2SignedFetch('PUT', key, {
     body,
     contentType,
     cacheControl: options?.cacheControl,
+    extraHeaders: options?.contentEncoding ? { 'Content-Encoding': options.contentEncoding } : undefined,
   });
   if (!res.ok) {
     throw new HttpError(502, `Không thể lưu tệp vào Cloudflare R2 (HTTP ${res.status}).`);

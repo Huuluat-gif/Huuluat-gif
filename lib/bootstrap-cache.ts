@@ -18,6 +18,7 @@ export interface CachedCatalogRow {
   status: string;
   chapter_count: number;
   pdf_bytes: number;
+  cover_pathname?: string | null;
 }
 
 export interface CachedCatalogSnapshot {
@@ -37,8 +38,8 @@ interface PersistedR2Snapshot {
 const FRESH_TTL_MS = 180_000;
 const STALE_TTL_MS = 1_800_000;
 const R2_MAX_AGE_MS = 15 * 60 * 1000; // 15 minutes persistent cold-start shield
-const R2_CACHE_KEY = 'r2/_cache/bootstrap-catalog-v1.json';
-export const BOOT_EDGE_CACHE_PATH = '/__lowf_boot_edge_v1__.json';
+const R2_CACHE_KEY = 'r2/_cache/bootstrap-catalog-v2.json';
+export const BOOT_EDGE_CACHE_PATH = '/__lowf_boot_edge_v2__.json';
 
 let cached: CachedCatalogSnapshot | null = null;
 let inflight: Promise<CachedCatalogSnapshot> | null = null;

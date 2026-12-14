@@ -2,12 +2,15 @@ import { getSQL } from './db';
 import { HttpError } from './api';
 import { type ContentKind, schemaFor } from './validation';
 import { getCommerceStatus } from './commerce';
+import { r2PublicUrl } from './r2';
 export type ContentItem=Record<string,unknown> & {id:string,status:string};
 export function adminItem(item:Record<string,unknown>){const {chapters,...metadata}=item;return{...metadata,...(Array.isArray(chapters)?{chapterCount:chapters.length}:{})};}
 export function publicItem(row:Record<string,unknown>,entitled=false):ContentItem{
  const d:Record<string,unknown>={...(row.data as Record<string,unknown>),id:String(row.id),status:String(row.status)};
  const output:Record<string,unknown>={...d};
- if(d.coverAssetId)output.cover=`/api/assets/${d.coverAssetId}`;
+ const directCover=typeof row.cover_pathname==='string'&&row.cover_pathname?r2PublicUrl(row.cover_pathname):null;
+ if(directCover)output.cover=directCover;
+ else if(d.coverAssetId)output.cover=`/api/assets/${d.coverAssetId}`;
  if(d.assetId)output.url=`/api/assets/${d.assetId}`;
  if(d.pdfAssetId)output.pdfUrl=`/api/assets/${d.pdfAssetId}`;
  if(d.access==='member'&&!entitled){delete output.chapters;delete output.chaptersR2Key;delete output.chaptersUrl;delete output.pdfUrl;delete output.url;delete output.youtubeId;delete output.youtubeUrl;output.locked=true;}
