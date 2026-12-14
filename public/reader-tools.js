@@ -248,17 +248,39 @@
     }else if(source===target){target=source==='vi'?'en':'vi';$('#translateTarget').value=target;}
     const epoch=++lookupEpoch;translation=null;$('#translationResult').hidden=true;status('#translationStatus','Đang dịch và tra phát âm…');$('[data-reader-tool=lookup]',panel).disabled=true;
     try{
-      let result;
+      let result=null;
+      const singleEn=/^[a-z]+(?:['’-][a-z]+)*$/i.test(text)&&text.length<=60;
+      const fetchBrowserIpa=async()=>{
+        if(!singleEn)return '';
+        try{
+          const w=text.toLowerCase().replace(/[’']/g,"'");
+          const dr=await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(w));
+          if(!dr.ok)return '';
+          const dd=await dr.json();
+          if(!Array.isArray(dd))return '';
+          for(const entry of dd){
+            if(typeof entry?.phonetic==='string'&&entry.phonetic.trim())return entry.phonetic.trim();
+            for(const ph of (entry?.phonetics||[])){if(typeof ph?.text==='string'&&ph.text.trim())return ph.text.trim();}
+          }
+        }catch{}
+        return '';
+      };
+      // Prefer direct CORS Google GTX + Dictionary IPA from user's own IP (0ms Worker CPU, zero Cloudflare shared-IP 502 rate-limits),
+      // falling back automatically to /api/reader/translate if user network restricts Google/Dictionary endpoints.
       try{
+        const [gRes,ipa]=await Promise.all([
+          fetch('https://translate.googleapis.com/translate_a/single?'+new URLSearchParams({client:'gtx',sl:source,tl:target,dt:'t',q:text})),
+          fetchBrowserIpa()
+        ]);
+        if(gRes.ok){
+          const gData=await gRes.json();
+          const translated=Array.isArray(gData?.[0])?gData[0].map(p=>Array.isArray(p)?p[0]:'').join('').trim():'';
+          if(translated)result={text,translation:translated,ipa,sourceLang:typeof gData?.[2]==='string'?gData[2]:source,targetLang:target,warnings:[]};
+        }
+      }catch{}
+      if(!result){
         result=await bridge.api('/api/reader/translate?'+new URLSearchParams({text,source,target}));
-      }catch(_apiErr){
-        // Direct CORS-enabled Google GTX fallback so translation stays 100% available even if server route hiccups
-        const gRes=await fetch('https://translate.googleapis.com/translate_a/single?'+new URLSearchParams({client:'gtx',sl:source,tl:target,dt:'t',q:text}));
-        if(!gRes.ok)throw _apiErr;
-        const gData=await gRes.json();
-        const translated=Array.isArray(gData?.[0])?gData[0].map(p=>Array.isArray(p)?p[0]:'').join('').trim():'';
-        if(!translated)throw _apiErr;
-        result={text,translation:translated,ipa:'',sourceLang:typeof gData?.[2]==='string'?gData[2]:source,targetLang:target,warnings:[]};
+        if(!result.ipa&&singleEn){const ipa=await fetchBrowserIpa();if(ipa)result.ipa=ipa;}
       }
       if(epoch!==lookupEpoch)return;translation={...result,bookId:context.bookId};
       $('#translationResult').hidden=false;$('#translationResult').innerHTML=`<strong>${esc(result.text)}</strong>${result.ipa?`<div class="reader-ipa">${esc(result.ipa)}</div>`:''}<p>${esc(result.translation)}</p><div class="reader-tool-actions">${toolButton('pronounce','Nghe phát âm')}${result.text.length<=200?toolButton('word-save','Lưu từ vựng','class="reader-primary"'):''}</div>${result.text.length>200?'<small>Chọn từ hoặc cụm từ tối đa 200 ký tự để lưu vào sổ.</small>':''}`;

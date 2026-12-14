@@ -2036,8 +2036,8 @@ function ensureReaderTools(){
   if(window.LowfReaderTools)return Promise.resolve();
   if(_readerToolsPromise)return _readerToolsPromise;
   const loadScript=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error('Chưa tải được công cụ đọc sách. Hãy kiểm tra mạng và thử lại.'));document.head.appendChild(s)});
-  if(!document.querySelector('link[data-reader-css]')){const l=document.createElement('link');l.rel='stylesheet';l.href='/reader-tools.css?v=20261214b';l.dataset.readerCss='1';document.head.appendChild(l)}
-  _readerToolsPromise=loadScript('/reader-tools.js?v=20261214b').catch(err=>{_readerToolsPromise=null;throw err});
+  if(!document.querySelector('link[data-reader-css]')){const l=document.createElement('link');l.rel='stylesheet';l.href='/reader-tools.css?v=20261214c';l.dataset.readerCss='1';document.head.appendChild(l)}
+  _readerToolsPromise=loadScript('/reader-tools.js?v=20261214c').catch(err=>{_readerToolsPromise=null;throw err});
   return _readerToolsPromise;
 }
 async function openVocabularyLazy(){await ensureReaderTools();window.LowfReaderTools?.openVocabulary()}

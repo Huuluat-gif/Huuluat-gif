@@ -3062,10 +3062,17 @@ body.is-scrolling .lm3d-svg{
 /* Generous EPUB bottom clearance so descenders never clip on 1-page or Mobile Focus mode */
 .reader-scroll article.book-sheet{padding-bottom:46px!important}
 .reader.reader-zen-mode article.book-sheet{padding-bottom:64px!important}
-/* Keep Focus-mode dialog toast clear of the bottom-right page pill */
+/* Keep Focus-mode dialog toast floating cleanly clear of the bottom-right page pill */
 .reader.reader-zen-mode .dialog-notice{
-  bottom:56px!important;
+  position:fixed!important;
+  z-index:140!important;
+  margin:0!important;
+  bottom:58px!important;
+  right:20px!important;
   top:auto!important;
+  max-width:min(420px,calc(100vw - 32px))!important;
+  box-shadow:0 12px 30px rgba(10,16,12,.22)!important;
+  pointer-events:none!important;
 }
 
 /* Mobile 390px Top Header: guarantee zero horizontal overflow for both Guest & Admin */
@@ -3113,11 +3120,16 @@ body.is-scrolling .lm3d-svg{
     padding:calc(46px + env(safe-area-inset-top)) 15px calc(64px + env(safe-area-inset-bottom))!important;
   }
   .reader.reader-zen-mode .dialog-notice{
+    position:fixed!important;
+    z-index:140!important;
+    margin:0!important;
     top:calc(52px + env(safe-area-inset-top))!important;
     bottom:auto!important;
     left:12px!important;
     right:12px!important;
+    max-width:none!important;
     transform:none!important;
+    pointer-events:none!important;
   }
 }
 
