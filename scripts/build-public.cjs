@@ -27,7 +27,7 @@ if(process.env.CI||process.env.CF_PAGES){
       const p=path.join(dir,f);
       if(fs.existsSync(p)){
         const raw=fs.readFileSync(p,'utf8');
-        const min=esbuild.transformSync(raw,{loader:'js',minify:true,target:['es2020','safari14']}).code;
+        const min=esbuild.transformSync(raw,{loader:'js',minify:true}).code;
         fs.writeFileSync(p,min);
         console.log(`Minified ${f}: ${(raw.length/1024).toFixed(1)}KB -> ${(min.length/1024).toFixed(1)}KB`);
       }
