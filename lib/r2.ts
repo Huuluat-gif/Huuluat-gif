@@ -111,7 +111,9 @@ async function r2SignedFetch(
   const cfg = requireR2();
   const host = `${cfg.accountId}.r2.cloudflarestorage.com`;
   const canonicalUri = key ? encodeKeyPath(cfg.bucket, key) : `/${encodeRFC3986(cfg.bucket)}`;
-  const queryEntries = Object.entries(options?.query || {}).sort((a, b) => a[0].localeCompare(b[0]));
+  const queryEntries = Object.entries(options?.query || {}).sort((a, b) =>
+    a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0
+  );
   const canonicalQuery = queryEntries
     .map(([k, v]) => `${encodeRFC3986(k)}=${encodeRFC3986(v)}`)
     .join('&');
@@ -218,7 +220,10 @@ export function r2PresignUrl(
     ['X-Amz-SignedHeaders', 'host'],
     ...Object.entries(extraQuery || {}),
   ];
-  queryParams.sort((a, b) => a[0].localeCompare(b[0]));
+  // AWS SigV4 requires strict UTF-8 code-point (ASCII byte) ordering, NOT localeCompare!
+  queryParams.sort((a, b) =>
+    a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0
+  );
   const canonicalQuery = queryParams
     .map(([k, v]) => `${encodeRFC3986(k)}=${encodeRFC3986(v)}`)
     .join('&');

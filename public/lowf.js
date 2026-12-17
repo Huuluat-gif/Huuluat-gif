@@ -1878,7 +1878,7 @@ function syncReaderDownloadBtn(){
  btn.hidden=!isCloudBook;
  if(!isCloudBook)return;
  const b=book(r.bookId)||r.bookRef;
- const isPdf=r.type==='remote'||!!(b?.pdfAssetId||b?.pdfUrl);
+ const isPdf=r.type==='remote'||!!(b?.pdfAssetId||b?.pdfUrl||Number(b?.pdfBytes||0)>0);
  btn.title=isPdf?'Tải tệp PDF gốc về máy':'Tải sách định dạng EPUB về máy';
  btn.setAttribute('aria-label',btn.title);
 }
@@ -1886,7 +1886,13 @@ let _epubExportPromise=null;
 function ensureEpubExport(){
  if(window.LowfEpubExport)return Promise.resolve(window.LowfEpubExport);
  if(_epubExportPromise)return _epubExportPromise;
- _epubExportPromise=loadScript('/epub-export.js?v=20261217a').then(()=>window.LowfEpubExport).catch(err=>{_epubExportPromise=null;throw err});
+ _epubExportPromise=new Promise((resolve,reject)=>{
+  const s=document.createElement('script');
+  s.src='/epub-export.js?v=20261217b';
+  s.onload=()=>window.LowfEpubExport?resolve(window.LowfEpubExport):reject(new Error('Không khởi tạo được trình xuất EPUB.'));
+  s.onerror=()=>reject(new Error('Chưa tải được trình xuất EPUB. Hãy kiểm tra mạng và thử lại.'));
+  document.head.appendChild(s);
+ }).catch(err=>{_epubExportPromise=null;throw err});
  return _epubExportPromise;
 }
 let downloadBusy=false;
