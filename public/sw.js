@@ -1,6 +1,6 @@
 /* Lowf Library PWA Service Worker — fast shell caching + safe offline reading */
-const SHELL_CACHE = 'lowf-shell-v1';
-const DATA_CACHE = 'lowf-data-v1';
+const SHELL_CACHE = 'lowf-shell-v2';
+const DATA_CACHE = 'lowf-data-v2';
 const SHELL_ASSETS = [
   '/',
   '/lowf.html',
@@ -51,6 +51,8 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/api/orders') ||
     url.pathname.startsWith('/api/payments') ||
     url.pathname.startsWith('/api/uploads') ||
+    url.pathname.startsWith('/api/submissions') ||
+    url.pathname.endsWith('/download') ||
     url.pathname.startsWith('/api/reader/annotations') ||
     url.pathname.startsWith('/api/reader/vocabulary')
   ) {

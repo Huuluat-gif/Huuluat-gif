@@ -10,12 +10,13 @@ const R2_KEY_RE = /r2\/[A-Za-z0-9/_\-.]+/g;
 
 async function buildProtectedKeySet() {
   const sql = getSQL();
-  const [contentRows, designRows, profileRows, assetRows] = await Promise.all([
+  const [contentRows, designRows, profileRows, assetRows, submissionRows] = await Promise.all([
     // NEVER touch any published content (books, tracks, posts, videos, plans)
     sql`SELECT (data - 'chapters' - 'description' - 'summary')::text AS meta FROM lowf_content WHERE status = 'published'`,
     sql`SELECT settings::text AS meta FROM lowf_design_versions`,
     sql`SELECT COALESCE(avatar_url, '') AS meta FROM lowf_profiles WHERE avatar_url IS NOT NULL`,
     sql`SELECT id::text AS id, pathname FROM lowf_assets`,
+    sql`SELECT file_pathname FROM lowf_book_submissions WHERE status IN ('pending', 'received', 'published') AND file_pathname <> ''`.catch(() => [] as Record<string, unknown>[]),
   ]);
 
   const protectedAssetIds = new Set<string>();
@@ -29,6 +30,10 @@ async function buildProtectedKeySet() {
   for (const r of contentRows) collect(String(r.meta || ''));
   for (const r of designRows) collect(String(r.meta || ''));
   for (const r of profileRows) collect(String(r.meta || ''));
+  for (const r of submissionRows) {
+    const k = String((r as Record<string, unknown>).file_pathname || '').replace(/^\/+/, '');
+    if (k) protectedKeys.add(k);
+  }
 
   const assetByKey = new Map<string, string>();
   for (const a of assetRows) {

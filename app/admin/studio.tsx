@@ -53,8 +53,9 @@ import {
 } from "lucide-react";
 import styles from "./admin.module.css";
 import { PaymentSettingsPanel, OrdersPanel } from "./commerce";
+import { SubmissionsPanel } from "./submissions";
 
-type Tab = "overview" | "books" | "tracks" | "videos" | "design" | "plans" | "payments" | "orders" | "auth";
+type Tab = "overview" | "books" | "submissions" | "tracks" | "videos" | "design" | "plans" | "payments" | "orders" | "auth";
 type Kind = "books" | "tracks" | "videos" | "plans";
 type AssetKind = "image" | "pdf" | "audio" | "video";
 type ItemStatus = "draft" | "processing" | "needs_review" | "ready" | "published" | "archived" | "failed";
@@ -207,6 +208,7 @@ type DesignResponse = {
 const tabs: { id: Tab; label: string; icon: typeof BookOpen }[] = [
   { id: "overview", label: "Tổng quan", icon: LayoutDashboard },
   { id: "books", label: "Sách & Ebook", icon: BookOpen },
+  { id: "submissions", label: "Ebook đóng góp", icon: Upload },
   { id: "tracks", label: "Âm nhạc", icon: Headphones },
   { id: "videos", label: "Video", icon: Film },
   { id: "design", label: "Giao diện & 4 Mùa", icon: Paintbrush },
@@ -886,6 +888,7 @@ export default function AdminStudio({environment='production'}:{environment?:'pr
     [showHistory, setShowHistory] = useState(false),
     [featuredQuery, setFeaturedQuery] = useState("");
   const [commerceEnabled,setCommerceEnabled]=useState(false),[commerceChecked,setCommerceChecked]=useState(false);
+  const [pendingSubmissions, setPendingSubmissions] = useState(0);
   const initialNavigation=useRef(false);
   const [adminReturnPath,setAdminReturnPath]=useState('/admin');
   const [verificationBusy,setVerificationBusy]=useState(false),[verificationCooldown,setVerificationCooldown]=useState(0),[verificationNotice,setVerificationNotice]=useState("");
@@ -998,6 +1001,9 @@ export default function AdminStudio({environment='production'}:{environment?:'pr
     request<{config:{enabled:boolean}}>('/api/admin/payments').then(result=>{
       setCommerceEnabled(result.config.enabled===true);setCommerceChecked(true);
     }).catch(()=>setCommerceChecked(false));
+    request<{counts:{pending:number}}>('/api/admin/submissions').then(result=>{
+      setPendingSubmissions(Number(result.counts?.pending || 0));
+    }).catch(()=>{});
   },[user?.isAdmin]);
   useEffect(()=>{
     if(!user?.isAdmin||loading||loadError||initialNavigation.current)return;
@@ -1423,8 +1429,11 @@ export default function AdminStudio({environment='production'}:{environment?:'pr
         </nav>
         <p className={styles.navLabel}>NỘI DUNG &amp; THƯ VIỆN</p>
         <nav className={styles.nav}>
-          {tabs.filter(t => ["books", "tracks", "videos"].includes(t.id)).map(({ id, label, icon: Icon }) => {
-            const count = content[id as Kind]?.filter(x => x.status !== "archived").length ?? 0;
+          {tabs.filter(t => ["books", "submissions", "tracks", "videos"].includes(t.id)).map(({ id, label, icon: Icon }) => {
+            const count =
+              id === "submissions"
+                ? pendingSubmissions
+                : (content[id as Kind]?.filter(x => x.status !== "archived").length ?? 0);
             return (
               <button
                 key={id}
@@ -1434,7 +1443,11 @@ export default function AdminStudio({environment='production'}:{environment?:'pr
               >
                 <Icon size={18} />
                 {label}
-                <span className={styles.navCount}>{count}</span>
+                {id === "submissions" && count > 0 ? (
+                  <span className={styles.navNew}>{count}</span>
+                ) : (
+                  <span className={styles.navCount}>{count}</span>
+                )}
               </button>
             );
           })}
@@ -1952,6 +1965,7 @@ export default function AdminStudio({environment='production'}:{environment?:'pr
                   />
                 </>
               )}
+              {tab==='submissions'&&<SubmissionsPanel onCountChange={setPendingSubmissions} onPromoted={()=>{void load();inform("Đã tạo bản nháp sách mới trong mục Sách & Ebook!");}}/>}
               {tab==='payments'&&<PaymentSettingsPanel onReadinessChange={enabled=>{setCommerceEnabled(enabled);setCommerceChecked(true)}}/>}
               {tab==='orders'&&<OrdersPanel/>}
               {tab === "auth" && (
